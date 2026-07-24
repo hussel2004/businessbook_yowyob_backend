@@ -164,4 +164,7 @@
     <!-- Statut business owner self-service (remplace user.account_type, non lu depuis /me) -->
     <include file="db/changelog/v2.0/006-add-account-type-to-actor.xml"/>
 
+    <!-- Images de catégories converties en .png (problème d'affichage des jpg progressifs en déploiement) -->
+    <include file="db/changelog/v2.0/007-update-category-images-to-png.xml"/>
+
 </databaseChangeLog>
