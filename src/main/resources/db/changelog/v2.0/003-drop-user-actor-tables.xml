@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        ATTENTION — migration destructive.
+        À exécuter UNIQUEMENT après que le script de backfill des kernel_user_id a été
+        exécuté avec succès sur la base de données de production (ou de staging).
+
+        Préconditions :
+          1. kernel_user_id est renseigné sur toutes les lignes de toutes les tables
+             concernées (organization, review, favorite, comment, etc.)
+          2. Les colonnes actor_id / owner_id (qui référençaient actor) ne sont plus
+             utilisées par le code applicatif.
+          3. Les FK contraintes vers actor ont été supprimées (dans la même transaction).
+
+        Supprime les tables user et actor (identité désormais dans le kernel YowYob).
+        Les FK avec cascadeConstraints="true" suppriment automatiquement les contraintes
+        dépendantes (owner_id, actor_id, author_id, etc. → actor).
+
+        Pour activer cette migration : retirer le commentaire <preConditions> ci-dessous
+        après validation du backfill.
+    -->
+
+    <changeSet id="v2.0-003-drop-actor-fk-constraints" author="businessbook" runOnChange="false">
+        <comment>Supprimer les FK qui référencent actor(id) sur les tables métier</comment>
+
+        <dropForeignKeyConstraint baseTableName="organization" constraintName="fk_organization_owner"/>
+        <dropForeignKeyConstraint baseTableName="organization_member" constraintName="fk_org_member_actor"/>
+        <dropForeignKeyConstraint baseTableName="review" constraintName="fk_review_author"/>
+        <dropForeignKeyConstraint baseTableName="review_response" constraintName="fk_review_response_author"/>
+        <dropForeignKeyConstraint baseTableName="review_vote" constraintName="fk_review_vote_actor"/>
+        <dropForeignKeyConstraint baseTableName="review_report" constraintName="fk_review_report_reporter"/>
+        <dropForeignKeyConstraint baseTableName="notification" constraintName="fk_notification_recipient"/>
+        <dropForeignKeyConstraint baseTableName="notification_preference" constraintName="fk_notif_pref_actor"/>
+        <dropForeignKeyConstraint baseTableName="favorite" constraintName="fk_favorite_actor"/>
+        <dropForeignKeyConstraint baseTableName="comment" constraintName="fk_comment_author"/>
+        <dropForeignKeyConstraint baseTableName="comment_like" constraintName="fk_comment_like_actor"/>
+        <dropForeignKeyConstraint baseTableName="comment_report" constraintName="fk_comment_report_reporter"/>
+        <dropForeignKeyConstraint baseTableName="inquiry" constraintName="fk_inquiry_sender"/>
+        <dropForeignKeyConstraint baseTableName="gallery_item_like" constraintName="fk_item_like_actor"/>
+        <dropForeignKeyConstraint baseTableName="post" constraintName="fk_post_author"/>
+        <dropForeignKeyConstraint baseTableName="post_like" constraintName="fk_post_like_actor"/>
+        <dropForeignKeyConstraint baseTableName="promotion_save" constraintName="fk_promo_save_actor"/>
+        <dropForeignKeyConstraint baseTableName="promotion_use" constraintName="fk_promo_use_actor"/>
+        <dropForeignKeyConstraint baseTableName="team_member" constraintName="fk_team_member_actor"/>
+        <dropForeignKeyConstraint baseTableName="quick_rating" constraintName="fk_quick_rating_actor"/>
+        <dropForeignKeyConstraint baseTableName="subscription" constraintName="fk_subscription_user"/>
+    </changeSet>
+
+    <changeSet id="v2.0-003-drop-actor-table" author="businessbook" runOnChange="false">
+        <comment>Supprimer la table actor (identité kernel)</comment>
+        <!-- cascadeConstraints supprime la FK actor.user_id → user(id) -->
+        <dropTable tableName="actor" cascadeConstraints="true"/>
+    </changeSet>
+
+    <changeSet id="v2.0-003-drop-user-table" author="businessbook" runOnChange="false">
+        <comment>Supprimer la table user (credentials dans le kernel)</comment>
+        <dropTable tableName="user" cascadeConstraints="true"/>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="008-create-opening-hours-exception-table" author="businessbook">
+        <comment>Create opening_hours_exception table for holidays</comment>
+        
+        <createTable tableName="opening_hours_exception">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="agency_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_opening_exception_agency" references="agency(id)" deleteCascade="true"/>
+            </column>
+            
+            <!-- Date -->
+            <column name="exception_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Hours -->
+            <column name="opens_at" type="TIME"/>
+            <column name="closes_at" type="TIME"/>
+            <column name="is_closed" type="BOOLEAN" defaultValueBoolean="true"/>
+            
+            <!-- Reason -->
+            <column name="reason" type="VARCHAR(255)"/>
+            
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="opening_hours_exception" indexName="idx_opening_exception_agency">
+            <column name="agency_id"/>
+        </createIndex>
+        <createIndex tableName="opening_hours_exception" indexName="idx_opening_exception_date">
+            <column name="exception_date"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="041-create-gallery-item-table" author="businessbook">
+        <createTable tableName="gallery_item">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="gallery_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_item_gallery" references="gallery(id)" deleteCascade="true"/>
+            </column>
+            <column name="album_id" type="UUID">
+                <constraints foreignKeyName="fk_item_album" references="gallery_album(id)"/>
+            </column>
+            <column name="media_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_item_media" references="media(id)" deleteCascade="true"/>
+            </column>
+            <column name="title" type="VARCHAR(255)"/>
+            <column name="description" type="TEXT"/>
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="is_cover" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="views_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="likes_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="gallery_item" indexName="idx_item_gallery">
+            <column name="gallery_id"/>
+        </createIndex>
+        <createIndex tableName="gallery_item" indexName="idx_item_album">
+            <column name="album_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

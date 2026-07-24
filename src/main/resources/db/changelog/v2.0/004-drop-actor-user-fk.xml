@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Supprime la FK actor.user_id → user(id).
+        L'identité est désormais gérée par le kernel YowYob : actor.user_id stocke
+        directement l'UUID kernel (sub du JWT), sans correspondance dans la table user locale.
+    -->
+    <changeSet id="v2.0-004-drop-actor-user-fk" author="businessbook">
+        <comment>Supprimer la FK actor.user_id → user(id) pour permettre les UUIDs kernel</comment>
+        <dropForeignKeyConstraint baseTableName="actor" constraintName="fk_actor_user"/>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="002-create-actor-table" author="businessbook">
+        <comment>Create actor table for user profiles</comment>
+        
+        <createTable tableName="actor">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints unique="true" foreignKeyName="fk_actor_user" references="user(id)" deleteCascade="true"/>
+            </column>
+            
+            <!-- Identity -->
+            <column name="actor_type" type="VARCHAR(50)" defaultValue="user"/>
+            <column name="display_name" type="VARCHAR(200)"/>
+            <column name="first_name" type="VARCHAR(100)"/>
+            <column name="last_name" type="VARCHAR(100)"/>
+            <column name="bio" type="TEXT"/>
+            
+            <!-- Avatar -->
+            <column name="avatar_url" type="VARCHAR(500)"/>
+            <column name="avatar_thumbnail_url" type="VARCHAR(500)"/>
+            
+            <!-- Location -->
+            <column name="city" type="VARCHAR(150)"/>
+            <column name="country_code" type="VARCHAR(2)" defaultValue="CM"/>
+            
+            <!-- Preferences -->
+            <column name="language_preference" type="VARCHAR(5)" defaultValue="fr"/>
+            <column name="timezone" type="VARCHAR(50)" defaultValue="Africa/Douala"/>
+            
+            <!-- Audit -->
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        
+        <createIndex tableName="actor" indexName="idx_actor_user">
+            <column name="user_id"/>
+        </createIndex>
+        
+        <createIndex tableName="actor" indexName="idx_actor_display_name">
+            <column name="display_name"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

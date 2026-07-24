@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="056-create-organization-payment-method-table" author="businessbook">
+        <createTable tableName="organization_payment_method">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_pay_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="payment_method_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_pay_method" references="payment_method_type(id)" deleteCascade="true"/>
+            </column>
+            <column name="account_info" type="VARCHAR(255)"/>
+            <column name="instructions" type="TEXT"/>
+            <column name="is_preferred" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="organization_payment_method" columnNames="organization_id,payment_method_id" constraintName="uq_org_payment"/>
+
+        <createIndex tableName="organization_payment_method" indexName="idx_org_pay_org">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

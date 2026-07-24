@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="028-create-search-log-table" author="businessbook">
+        <createTable tableName="search_log">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="query" type="VARCHAR(500)"/>
+            <column name="filters" type="TEXT"/>
+            <column name="results_count" type="INTEGER"/>
+            <column name="actor_id" type="UUID"/>
+            <column name="session_id" type="VARCHAR(255)"/>
+            <column name="city" type="VARCHAR(150)"/>
+            <column name="latitude" type="DECIMAL(10,8)"/>
+            <column name="longitude" type="DECIMAL(11,8)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="search_log" indexName="idx_search_log_query">
+            <column name="query"/>
+        </createIndex>
+        <createIndex tableName="search_log" indexName="idx_search_log_created">
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,31 @@
+# Ignore everything
+*
+
+# Include necessary files
+!gradle
+!gradlew
+!build.gradle
+!settings.gradle
+!src
+
+# Exclude build artifacts
+!build/libs
+bin/
+.gradle/
+
+# Exclude logs
+*.log
+*.txt
+
+# Exclude IDE
+.idea/
+*.iml
+.vscode/
+
+# Exclude other
+uploads/
+_bmad/
+_bmad-output/
+docsBackend/
+scripts/
+.gemini/

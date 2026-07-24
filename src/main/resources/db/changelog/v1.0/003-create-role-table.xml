@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="003-create-role-table" author="businessbook">
+        <comment>Create role table for permissions</comment>
+        
+        <createTable tableName="role">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="permissions" type="TEXT"/>
+            <column name="is_system" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <!-- Seed default roles -->
+        <insert tableName="role">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="name" value="user"/>
+            <column name="description" value="Regular user"/>
+            <column name="is_system" valueBoolean="true"/>
+        </insert>
+        <insert tableName="role">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="name" value="owner"/>
+            <column name="description" value="Organization owner"/>
+            <column name="is_system" valueBoolean="true"/>
+        </insert>
+        <insert tableName="role">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="name" value="admin"/>
+            <column name="description" value="Organization admin"/>
+            <column name="is_system" valueBoolean="true"/>
+        </insert>
+        <insert tableName="role">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="name" value="member"/>
+            <column name="description" value="Organization member"/>
+            <column name="is_system" valueBoolean="true"/>
+        </insert>
+        <insert tableName="role">
+            <column name="id" valueComputed="gen_random_uuid()"/>
+            <column name="name" value="super_admin"/>
+            <column name="description" value="Platform super admin"/>
+            <column name="is_system" valueBoolean="true"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="077-update-all-category-images" author="businessbook">
+        <comment>Update ALL business categories to use local images based on slug</comment>
+        
+        <sql>
+            UPDATE business_category 
+            SET image_url = '/images/categories/' || slug || '.jpg';
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

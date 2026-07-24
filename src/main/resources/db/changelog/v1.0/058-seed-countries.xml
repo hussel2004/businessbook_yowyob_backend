@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="058-seed-countries" author="businessbook">
+        <comment>Seed African countries</comment>
+        
+        <!-- Central Africa -->
+        <insert tableName="country"><column name="code" value="CM"/><column name="name" value="Cameroon"/><column name="name_fr" value="Cameroun"/><column name="phone_code" value="+237"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="1"/></insert>
+        <insert tableName="country"><column name="code" value="GA"/><column name="name" value="Gabon"/><column name="name_fr" value="Gabon"/><column name="phone_code" value="+241"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="2"/></insert>
+        <insert tableName="country"><column name="code" value="CG"/><column name="name" value="Congo"/><column name="name_fr" value="Congo"/><column name="phone_code" value="+242"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="3"/></insert>
+        <insert tableName="country"><column name="code" value="CD"/><column name="name" value="DR Congo"/><column name="name_fr" value="RD Congo"/><column name="phone_code" value="+243"/><column name="currency_code" value="CDF"/><column name="continent" value="Africa"/><column name="display_order" value="4"/></insert>
+        <insert tableName="country"><column name="code" value="CF"/><column name="name" value="Central African Republic"/><column name="name_fr" value="Centrafrique"/><column name="phone_code" value="+236"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="5"/></insert>
+        <insert tableName="country"><column name="code" value="TD"/><column name="name" value="Chad"/><column name="name_fr" value="Tchad"/><column name="phone_code" value="+235"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="6"/></insert>
+        <insert tableName="country"><column name="code" value="GQ"/><column name="name" value="Equatorial Guinea"/><column name="name_fr" value="Guinée équatoriale"/><column name="phone_code" value="+240"/><column name="currency_code" value="XAF"/><column name="continent" value="Africa"/><column name="display_order" value="7"/></insert>
+        
+        <!-- West Africa -->
+        <insert tableName="country"><column name="code" value="SN"/><column name="name" value="Senegal"/><column name="name_fr" value="Sénégal"/><column name="phone_code" value="+221"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="10"/></insert>
+        <insert tableName="country"><column name="code" value="CI"/><column name="name" value="Ivory Coast"/><column name="name_fr" value="Côte d'Ivoire"/><column name="phone_code" value="+225"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="11"/></insert>
+        <insert tableName="country"><column name="code" value="ML"/><column name="name" value="Mali"/><column name="name_fr" value="Mali"/><column name="phone_code" value="+223"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="12"/></insert>
+        <insert tableName="country"><column name="code" value="BF"/><column name="name" value="Burkina Faso"/><column name="name_fr" value="Burkina Faso"/><column name="phone_code" value="+226"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="13"/></insert>
+        <insert tableName="country"><column name="code" value="NE"/><column name="name" value="Niger"/><column name="name_fr" value="Niger"/><column name="phone_code" value="+227"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="14"/></insert>
+        <insert tableName="country"><column name="code" value="TG"/><column name="name" value="Togo"/><column name="name_fr" value="Togo"/><column name="phone_code" value="+228"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="15"/></insert>
+        <insert tableName="country"><column name="code" value="BJ"/><column name="name" value="Benin"/><column name="name_fr" value="Bénin"/><column name="phone_code" value="+229"/><column name="currency_code" value="XOF"/><column name="continent" value="Africa"/><column name="display_order" value="16"/></insert>
+        <insert tableName="country"><column name="code" value="NG"/><column name="name" value="Nigeria"/><column name="name_fr" value="Nigeria"/><column name="phone_code" value="+234"/><column name="currency_code" value="NGN"/><column name="continent" value="Africa"/><column name="display_order" value="17"/></insert>
+        <insert tableName="country"><column name="code" value="GH"/><column name="name" value="Ghana"/><column name="name_fr" value="Ghana"/><column name="phone_code" value="+233"/><column name="currency_code" value="GHS"/><column name="continent" value="Africa"/><column name="display_order" value="18"/></insert>
+        
+        <!-- North Africa -->
+        <insert tableName="country"><column name="code" value="MA"/><column name="name" value="Morocco"/><column name="name_fr" value="Maroc"/><column name="phone_code" value="+212"/><column name="currency_code" value="MAD"/><column name="continent" value="Africa"/><column name="display_order" value="20"/></insert>
+        <insert tableName="country"><column name="code" value="DZ"/><column name="name" value="Algeria"/><column name="name_fr" value="Algérie"/><column name="phone_code" value="+213"/><column name="currency_code" value="DZD"/><column name="continent" value="Africa"/><column name="display_order" value="21"/></insert>
+        <insert tableName="country"><column name="code" value="TN"/><column name="name" value="Tunisia"/><column name="name_fr" value="Tunisie"/><column name="phone_code" value="+216"/><column name="currency_code" value="TND"/><column name="continent" value="Africa"/><column name="display_order" value="22"/></insert>
+        <insert tableName="country"><column name="code" value="EG"/><column name="name" value="Egypt"/><column name="name_fr" value="Égypte"/><column name="phone_code" value="+20"/><column name="currency_code" value="EGP"/><column name="continent" value="Africa"/><column name="display_order" value="23"/></insert>
+        
+        <!-- East Africa -->
+        <insert tableName="country"><column name="code" value="KE"/><column name="name" value="Kenya"/><column name="name_fr" value="Kenya"/><column name="phone_code" value="+254"/><column name="currency_code" value="KES"/><column name="continent" value="Africa"/><column name="display_order" value="30"/></insert>
+        <insert tableName="country"><column name="code" value="RW"/><column name="name" value="Rwanda"/><column name="name_fr" value="Rwanda"/><column name="phone_code" value="+250"/><column name="currency_code" value="RWF"/><column name="continent" value="Africa"/><column name="display_order" value="31"/></insert>
+        
+        <!-- Europe (for reference) -->
+        <insert tableName="country"><column name="code" value="FR"/><column name="name" value="France"/><column name="name_fr" value="France"/><column name="phone_code" value="+33"/><column name="currency_code" value="EUR"/><column name="continent" value="Europe"/><column name="display_order" value="50"/></insert>
+        <insert tableName="country"><column name="code" value="BE"/><column name="name" value="Belgium"/><column name="name_fr" value="Belgique"/><column name="phone_code" value="+32"/><column name="currency_code" value="EUR"/><column name="continent" value="Europe"/><column name="display_order" value="51"/></insert>
+    </changeSet>
+
+</databaseChangeLog>

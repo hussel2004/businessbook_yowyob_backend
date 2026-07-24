@@ -1,0 +1,39 @@
+package com.businessbook.backend.domain.promotion.port.in;
+
+import com.businessbook.backend.domain.promotion.model.Promotion;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+/**
+ * Use case interface for Promotion operations.
+ */
+public interface PromotionUseCase {
+
+    Mono<Promotion> createPromotion(Promotion promotion);
+
+    Mono<Promotion> updatePromotion(UUID id, Promotion promotion);
+
+    Mono<Promotion> getPromotionById(UUID id);
+
+    Flux<Promotion> getPromotionsByOrganization(UUID organizationId, int page, int size);
+
+    Flux<Promotion> getActivePromotions(int page, int size);
+
+    Flux<Promotion> getFeaturedPromotions(int limit);
+
+    Mono<Long> countPromotionsByOrganization(UUID organizationId);
+
+    Mono<Long> countActivePromotions();
+
+    Mono<Promotion> activatePromotion(UUID id);
+
+    Mono<Promotion> pausePromotion(UUID id);
+
+    Mono<Boolean> redeemPromotion(UUID id, String promoCode);
+
+    Mono<Void> deletePromotion(UUID id);
+
+    Mono<Boolean> validatePromoCode(String promoCode);
+}

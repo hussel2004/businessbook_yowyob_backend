@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Permet à un visiteur connecté de devenir "business owner" en self-service
+        (voir POST /api/actors/me/become-business-owner). L'ancienne colonne
+        user.account_type (v1.0/066) ne fonctionne plus depuis la bascule kernel :
+        GET /api/auth/me ne lit plus la table user locale (dépréciée, cf v2.0/001-004),
+        donc le statut business vit désormais sur actor, la table synchronisée avec le kernel.
+    -->
+    <changeSet id="v2.0-006-add-account-type-to-actor" author="businessbook">
+        <addColumn tableName="actor">
+            <column name="account_type" type="varchar(20)" defaultValue="VISITOR">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

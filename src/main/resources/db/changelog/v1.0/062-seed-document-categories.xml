@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="062-seed-document-categories" author="businessbook">
+        <comment>Seed document categories</comment>
+        
+        <insert tableName="document_category"><column name="code" value="menu"/><column name="name" value="Menu / Price List"/><column name="icon" value="menu_book"/><column name="allowed_extensions" value="pdf,jpg,png"/><column name="display_order" value="1"/></insert>
+        <insert tableName="document_category"><column name="code" value="brochure"/><column name="name" value="Brochure / Catalog"/><column name="icon" value="library_books"/><column name="allowed_extensions" value="pdf"/><column name="display_order" value="2"/></insert>
+        <insert tableName="document_category"><column name="code" value="certificate"/><column name="name" value="Certificates"/><column name="icon" value="verified"/><column name="allowed_extensions" value="pdf,jpg,png"/><column name="display_order" value="3"/></insert>
+        <insert tableName="document_category"><column name="code" value="license"/><column name="name" value="Licenses &amp; Permits"/><column name="icon" value="badge"/><column name="allowed_extensions" value="pdf,jpg,png"/><column name="display_order" value="4"/></insert>
+        <insert tableName="document_category"><column name="code" value="terms"/><column name="name" value="Terms &amp; Conditions"/><column name="icon" value="gavel"/><column name="allowed_extensions" value="pdf,doc,docx"/><column name="display_order" value="5"/></insert>
+        <insert tableName="document_category"><column name="code" value="portfolio"/><column name="name" value="Portfolio / Projects"/><column name="icon" value="work"/><column name="allowed_extensions" value="pdf,jpg,png"/><column name="display_order" value="6"/></insert>
+        <insert tableName="document_category"><column name="code" value="press"/><column name="name" value="Press / Media Kit"/><column name="icon" value="newspaper"/><column name="allowed_extensions" value="pdf,zip"/><column name="display_order" value="7"/></insert>
+    </changeSet>
+
+</databaseChangeLog>

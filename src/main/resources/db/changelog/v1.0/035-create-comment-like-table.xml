@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="035-create-comment-like-table" author="businessbook">
+        <createTable tableName="comment_like">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="comment_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_comment_like_comment" references="comment(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_comment_like_actor" references="actor(id)" deleteCascade="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="comment_like" columnNames="comment_id,actor_id" constraintName="uq_comment_like"/>
+
+        <createIndex tableName="comment_like" indexName="idx_comment_like_comment">
+            <column name="comment_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="057-create-team-member-table" author="businessbook">
+        <createTable tableName="team_member">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_team_member_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints foreignKeyName="fk_team_member_actor" references="actor(id)"/>
+            </column>
+            <column name="full_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(200)"/>
+            <column name="department" type="VARCHAR(200)"/>
+            <column name="bio" type="TEXT"/>
+            <column name="photo_url" type="VARCHAR(500)"/>
+            <column name="email" type="VARCHAR(255)"/>
+            <column name="phone" type="VARCHAR(50)"/>
+            <column name="linkedin_url" type="VARCHAR(500)"/>
+            <column name="twitter_url" type="VARCHAR(500)"/>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_featured" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="team_member" indexName="idx_team_member_org">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

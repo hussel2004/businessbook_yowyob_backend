@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="067-update-organization-names" author="businessbook">
+        <comment>Rename name to long_name and add short_name to organization table</comment>
+        
+        <renameColumn 
+            tableName="organization" 
+            oldColumnName="name" 
+            newColumnName="long_name" 
+            columnDataType="VARCHAR(255)"/>
+
+        <addColumn tableName="organization">
+            <column name="short_name" type="VARCHAR(100)">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

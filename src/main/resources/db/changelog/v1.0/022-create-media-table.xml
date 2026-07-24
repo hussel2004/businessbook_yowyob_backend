@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="022-create-media-table" author="businessbook">
+        <comment>Create polymorphic media table</comment>
+        
+        <createTable tableName="media">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            
+            <!-- Polymorphism -->
+            <column name="mediable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mediable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- File info -->
+            <column name="file_url" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_name" type="VARCHAR(255)"/>
+            <column name="file_type" type="VARCHAR(50)"/>
+            <column name="mime_type" type="VARCHAR(100)"/>
+            <column name="file_size_bytes" type="BIGINT"/>
+            
+            <!-- Thumbnails -->
+            <column name="thumbnail_url" type="VARCHAR(500)"/>
+            <column name="medium_url" type="VARCHAR(500)"/>
+            
+            <!-- Metadata -->
+            <column name="alt_text" type="VARCHAR(500)"/>
+            <column name="caption" type="TEXT"/>
+            <column name="width" type="INTEGER"/>
+            <column name="height" type="INTEGER"/>
+            <column name="duration_seconds" type="INTEGER"/>
+            
+            <!-- Display -->
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="is_cover" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true"/>
+            
+            <!-- Storage -->
+            <column name="storage_provider" type="VARCHAR(50)"/>
+            <column name="storage_path" type="VARCHAR(500)"/>
+            
+            <column name="uploaded_by" type="UUID"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="media" indexName="idx_media_mediable">
+            <column name="mediable_type"/>
+            <column name="mediable_id"/>
+        </createIndex>
+        <createIndex tableName="media" indexName="idx_media_type">
+            <column name="file_type"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

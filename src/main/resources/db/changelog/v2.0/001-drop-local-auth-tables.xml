@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Suppression des tables d'authentification locale.
+        Auth/identité désormais gérée par le kernel-core YowYob.
+
+        user_role, role, user_verification_token → supprimées (remplacées par kernel RBAC)
+        user, actor → conservées pour l'instant (migration de données vers kernel requise
+                      avant suppression définitive — voir migration v2.0/003).
+    -->
+
+    <changeSet id="v2.0-001-drop-user-role-table" author="businessbook">
+        <comment>Supprimer la table user_role (RBAC kernel)</comment>
+        <!-- cascadeConstraints supprime la FK vers user(id) et role(id) -->
+        <dropTable tableName="user_role" cascadeConstraints="true"/>
+    </changeSet>
+
+    <changeSet id="v2.0-001-drop-role-table" author="businessbook">
+        <comment>Supprimer la table role (RBAC kernel)</comment>
+        <dropTable tableName="role" cascadeConstraints="true"/>
+    </changeSet>
+
+    <changeSet id="v2.0-001-drop-user-verification-token-table" author="businessbook">
+        <comment>Supprimer la table user_verification_token (tokens gérés par kernel)</comment>
+        <dropTable tableName="user_verification_token" cascadeConstraints="true"/>
+    </changeSet>
+
+</databaseChangeLog>

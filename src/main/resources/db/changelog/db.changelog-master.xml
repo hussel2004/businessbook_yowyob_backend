@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- ==========================================
+         BUSINESSBOOK DATABASE MIGRATIONS
+         Version: 2.0
+         Date: 2026-01-07
+         Total Tables: 59
+         ========================================== -->
+
+    <!-- MODULE 1: AUTH & USERS (4 tables) -->
+    <include file="db/changelog/v1.0/001-create-user-table.xml"/>
+    <include file="db/changelog/v1.0/002-create-actor-table.xml"/>
+    <include file="db/changelog/v1.0/003-create-role-table.xml"/>
+    <include file="db/changelog/v1.0/004-create-user-role-table.xml"/>
+
+    <!-- MODULE 2: ORGANIZATIONS (5 tables) -->
+    <include file="db/changelog/v1.0/005-create-organization-table.xml"/>
+    <include file="db/changelog/v1.0/006-create-agency-table.xml"/>
+    <include file="db/changelog/v1.0/007-create-opening-hours-table.xml"/>
+    <include file="db/changelog/v1.0/008-create-opening-hours-exception-table.xml"/>
+    <include file="db/changelog/v1.0/009-create-organization-member-table.xml"/>
+
+    <!-- MODULE 3: CATEGORIES & SERVICES (4 tables) -->
+    <include file="db/changelog/v1.0/010-create-business-category-table.xml"/>
+    <include file="db/changelog/v1.0/011-create-organization-category-table.xml"/>
+    <include file="db/changelog/v1.0/012-create-service-table.xml"/>
+    <include file="db/changelog/v1.0/013-create-service-tag-tables.xml"/>
+
+    <!-- MODULE 4: CONTACTS & ADDRESSES (3 tables) -->
+    <include file="db/changelog/v1.0/014-create-address-table.xml"/>
+    <include file="db/changelog/v1.0/015-create-contact-info-table.xml"/>
+    <include file="db/changelog/v1.0/016-create-country-table.xml"/>
+
+    <!-- MODULE 5: REVIEWS & RATINGS (5 tables) -->
+    <include file="db/changelog/v1.0/017-create-review-table.xml"/>
+    <include file="db/changelog/v1.0/018-create-review-vote-table.xml"/>
+    <include file="db/changelog/v1.0/019-create-review-stats-table.xml"/>
+    <include file="db/changelog/v1.0/020-create-review-response-table.xml"/>
+    <include file="db/changelog/v1.0/021-create-review-report-table.xml"/>
+
+    <!-- MODULE 6: MEDIA (1 table) -->
+    <include file="db/changelog/v1.0/022-create-media-table.xml"/>
+
+    <!-- MODULE 7: NOTIFICATIONS (3 tables) -->
+    <include file="db/changelog/v1.0/023-create-notification-preference-table.xml"/>
+    <include file="db/changelog/v1.0/024-create-notification-table.xml"/>
+    <include file="db/changelog/v1.0/025-create-notification-template-table.xml"/>
+
+    <!-- MODULE 8: ANALYTICS (4 tables) -->
+    <include file="db/changelog/v1.0/026-create-analytics-table.xml"/>
+    <include file="db/changelog/v1.0/027-create-analytics-daily-table.xml"/>
+    <include file="db/changelog/v1.0/028-create-search-log-table.xml"/>
+    <include file="db/changelog/v1.0/029-create-click-log-table.xml"/>
+
+    <!-- MODULE 9: VERIFICATION (2 tables) -->
+    <include file="db/changelog/v1.0/030-create-verification-document-table.xml"/>
+    <include file="db/changelog/v1.0/031-create-verification-request-table.xml"/>
+
+    <!-- MODULE 10: INTERACTIONS (2 tables) -->
+    <include file="db/changelog/v1.0/032-create-favorite-table.xml"/>
+    <include file="db/changelog/v1.0/033-create-inquiry-table.xml"/>
+
+    <!-- MODULE 11: COMMENTS (3 tables) -->
+    <include file="db/changelog/v1.0/034-create-comment-table.xml"/>
+    <include file="db/changelog/v1.0/035-create-comment-like-table.xml"/>
+    <include file="db/changelog/v1.0/036-create-comment-report-table.xml"/>
+
+    <!-- MODULE 12: QUICK RATING (2 tables) -->
+    <include file="db/changelog/v1.0/037-create-quick-rating-table.xml"/>
+    <include file="db/changelog/v1.0/038-create-rating-summary-table.xml"/>
+
+    <!-- MODULE 13: GALLERY (5 tables) -->
+    <include file="db/changelog/v1.0/039-create-gallery-table.xml"/>
+    <include file="db/changelog/v1.0/040-create-gallery-album-table.xml"/>
+    <include file="db/changelog/v1.0/041-create-gallery-item-table.xml"/>
+    <include file="db/changelog/v1.0/042-create-gallery-item-like-table.xml"/>
+    <include file="db/changelog/v1.0/043-create-document-category-table.xml"/>
+
+    <!-- MODULE 14: BRANDS (2 tables) -->
+    <include file="db/changelog/v1.0/044-create-brand-table.xml"/>
+    <include file="db/changelog/v1.0/045-create-organization-brand-table.xml"/>
+
+    <!-- MODULE 15: CERTIFICATIONS (1 table) -->
+    <include file="db/changelog/v1.0/046-create-certification-table.xml"/>
+
+    <!-- MODULE 16: SERVICE AREAS (1 table) -->
+    <include file="db/changelog/v1.0/047-create-service-area-table.xml"/>
+
+    <!-- MODULE 17: POSTS (2 tables) -->
+    <include file="db/changelog/v1.0/048-create-post-table.xml"/>
+    <include file="db/changelog/v1.0/049-create-post-like-table.xml"/>
+
+    <!-- MODULE 18: PROMOTIONS (3 tables) -->
+    <include file="db/changelog/v1.0/050-create-promotion-table.xml"/>
+    <include file="db/changelog/v1.0/051-create-promotion-save-table.xml"/>
+    <include file="db/changelog/v1.0/052-create-promotion-use-table.xml"/>
+
+    <!-- MODULE 19: LANGUAGES (2 tables) -->
+    <include file="db/changelog/v1.0/053-create-language-table.xml"/>
+    <include file="db/changelog/v1.0/054-create-organization-language-table.xml"/>
+
+    <!-- MODULE 20: PAYMENT METHODS (2 tables) -->
+    <include file="db/changelog/v1.0/055-create-payment-method-type-table.xml"/>
+    <include file="db/changelog/v1.0/056-create-organization-payment-method-table.xml"/>
+
+    <!-- MODULE 21: TEAM MEMBERS (1 table) -->
+    <include file="db/changelog/v1.0/057-create-team-member-table.xml"/>
+
+    <!-- SEED DATA -->
+    <include file="db/changelog/v1.0/058-seed-countries.xml"/>
+    <include file="db/changelog/v1.0/059-seed-languages.xml"/>
+    <include file="db/changelog/v1.0/060-seed-payment-methods.xml"/>
+    <include file="db/changelog/v1.0/061-seed-categories.xml"/>
+    <include file="db/changelog/v1.0/062-seed-document-categories.xml"/>
+    
+    <!-- MODULE 22: USER VERIFICATION (1 table) -->
+    <include file="db/changelog/v1.0/063-create-user-verification-token-table.xml"/>
+    
+    <!-- MODULE 24: ADVERTISING (1 table) -->
+    <include file="db/changelog/v1.0/065-create-advertisement-table.xml"/>
+
+    <!-- MODULE 25: USER ROLES UPDATE -->
+    <include file="db/changelog/v1.0/066-add-account-type-to-user.xml"/>
+    <include file="db/changelog/v1.0/067-update-organization-names.xml"/>
+    <include file="db/changelog/v1.0/069-create-award-table.xml"/>
+    <include file="db/changelog/v1.0/070-restore-categories-with-images.xml"/>
+    <include file="db/changelog/v1.0/071-seed-all-categories.xml"/>
+    <include file="db/changelog/v1.0/072-update-category-images-to-local.xml"/>
+    
+    <!-- MODULE 27: FIXES -->
+    <include file="db/changelog/v1.0/077-update-all-category-images.xml"/>
+    <include file="db/changelog/v1.0/078-promote-admin-user.xml"/>
+
+    <!-- MODULE 29: SUGGESTION BOX -->
+    <include file="db/changelog/v1.0/080-create-suggestion-table.xml"/>
+
+    <!-- ==========================================
+         VERSION 2.0 — INTÉGRATION KERNEL YOWYOB
+         ========================================== -->
+
+    <!-- Supprimer les tables auth locales (RBAC → kernel) -->
+    <include file="db/changelog/v2.0/001-drop-local-auth-tables.xml"/>
+
+    <!-- Ajouter kernel_user_id (UUID opaque) sur les tables métier -->
+    <include file="db/changelog/v2.0/002-add-kernel-user-id.xml"/>
+
+    <!--
+        003-drop-user-actor-tables.xml — À inclure APRÈS backfill des kernel_user_id
+        en production. Décommentez quand prêt :
+    -->
+    <!-- <include file="db/changelog/v2.0/003-drop-user-actor-tables.xml"/> -->
+
+    <!-- Supprimer la FK actor.user_id → user(id) pour supporter les UUIDs kernel -->
+    <include file="db/changelog/v2.0/004-drop-actor-user-fk.xml"/>
+
+    <!-- Ajouter kernel_business_actor_id sur actor et kernel_org_id sur organization -->
+    <include file="db/changelog/v2.0/005-add-kernel-sync-ids.xml"/>
+
+    <!-- Statut business owner self-service (remplace user.account_type, non lu depuis /me) -->
+    <include file="db/changelog/v2.0/006-add-account-type-to-actor.xml"/>
+
+</databaseChangeLog>

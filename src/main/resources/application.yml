@@ -1,0 +1,133 @@
+spring:
+  application:
+    name: businessbook-backend
+
+  r2dbc:
+    url: ${DB_URL:r2dbc:postgresql://localhost:5433/businessbook}
+    username: ${DB_USERNAME:businessbook}
+    password: ${DB_PASSWORD:businessbook}
+    pool:
+      enabled: true
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    url: jdbc:postgresql://localhost:5433/businessbook?characterEncoding=UTF-8
+    user: "businessbook"
+    password: "businessbook"
+    drop-first: false
+    default-schema: public
+    liquibase-schema: public
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+    elasticsearch:
+      repositories:
+        enabled: false
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    consumer:
+        group-id: businessbook-group
+        auto-offset-reset: earliest
+    producer:
+        key-serializer: org.apache.kafka.common.serialization.StringSerializer
+        value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+  # Email Configuration (Brevo SMTP)
+  mail:
+    host: localhost
+    port: 1025
+    username: user
+    password: password
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+            required: false
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+  # Thymeleaf for email templates
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+    cache: false
+
+management:
+  health:
+    mail:
+      enabled: false
+
+server:
+  port: 8080
+  address: 0.0.0.0
+
+logging:
+  file:
+    name: logs/spring.log
+  level:
+    root: INFO
+    liquibase: INFO
+    org.postgresql: INFO
+    com.businessbook.backend: INFO
+
+# Kernel Core YowYob
+kernel:
+  base-url: ${KERNEL_BASE_URL:http://kernel-core-kernel-layer-1:8080}
+  client-id: ${KERNEL_CLIENT_ID:businessbook-backend}
+  api-key: ${KERNEL_API_KEY:}
+  jwks-uri: ${KERNEL_JWKS_URI:${KERNEL_BASE_URL:http://kernel-core-kernel-layer-1:8080}/.well-known/jwks.json}
+
+# Application-specific settings
+app:
+  security:
+    max-login-attempts: 5
+    lockout-duration-minutes: 30
+  upload:
+    path: ./uploads
+    base-url: /uploads
+  email:
+    from-address: ${MAIL_FROM:noreply@businessbook.com}
+    from-name: BusinessBook
+    frontend-url: ${FRONTEND_URL:http://192.168.1.115:3000}
+    provider: ${APP_EMAIL_PROVIDER:smtp} # smtp or api
+    brevo-api-key: ${BREVO_API_KEY:}
+
+# Swagger/OpenAPI
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+
+# CinetPay Configuration
+cinetpay:
+  api-key: ${CINETPAY_API_KEY:test-api-key}
+  site-id: ${CINETPAY_SITE_ID:test-site-id}
+  secret-key: ${CINETPAY_SECRET_KEY:test-secret}
+  notify-url: ${APP_URL:http://localhost:8080}/api/webhooks/cinetpay
+  return-url: ${FRONTEND_URL:http://192.168.1.115:3000}/dashboard/subscription?status=success
+  cancel-url: ${FRONTEND_URL:http://192.168.1.115:3000}/dashboard/subscription?status=cancelled
+  mode: SANDBOX  # SANDBOX or PRODUCTION
+
+# Cloudinary Configuration
+cloudinary:
+  cloud-name: ${CLOUDINARY_CLOUD_NAME:}
+  api-key: ${CLOUDINARY_API_KEY:}
+  api-secret: ${CLOUDINARY_API_SECRET:}
+
+# Elasticsearch Configuration (disabled - port 9200 unreachable)
+# elasticsearch:
+#   enabled: true
+#   host: ${ELASTICSEARCH_HOST:localhost}
+#   port: ${ELASTICSEARCH_PORT:9200}

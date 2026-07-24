@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="001-create-user-table" author="businessbook">
+        <comment>Create user table for authentication</comment>
+        
+        <createTable tableName="user">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            
+            <!-- Credentials -->
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="password_hash" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Verification -->
+            <column name="email_verified_at" type="TIMESTAMP"/>
+            <column name="phone_number" type="VARCHAR(50)"/>
+            <column name="phone_verified_at" type="TIMESTAMP"/>
+            
+            <!-- Status -->
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_super_admin" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <!-- Security -->
+            <column name="failed_login_attempts" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="locked_until" type="TIMESTAMP"/>
+            <column name="last_login_at" type="TIMESTAMP"/>
+            <column name="last_login_ip" type="VARCHAR(45)"/>
+            
+            <!-- Tokens -->
+            <column name="password_reset_token" type="VARCHAR(255)"/>
+            <column name="password_reset_expires_at" type="TIMESTAMP"/>
+            <column name="email_verification_token" type="VARCHAR(255)"/>
+            
+            <!-- OAuth -->
+            <column name="oauth_provider" type="VARCHAR(50)"/>
+            <column name="oauth_id" type="VARCHAR(255)"/>
+            <column name="oauth_access_token" type="TEXT"/>
+            <column name="oauth_refresh_token" type="TEXT"/>
+            <column name="oauth_expires_at" type="TIMESTAMP"/>
+            
+            <!-- Moderation -->
+            <column name="is_suspended" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="suspended_at" type="TIMESTAMP"/>
+            <column name="suspended_by" type="UUID"/>
+            <column name="suspension_reason" type="TEXT"/>
+            <column name="suspension_expires_at" type="TIMESTAMP"/>
+            <column name="is_banned" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="banned_at" type="TIMESTAMP"/>
+            <column name="banned_by" type="UUID"/>
+            <column name="ban_reason" type="TEXT"/>
+            
+            <!-- Audit -->
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="user" indexName="idx_user_email">
+            <column name="email"/>
+        </createIndex>
+        
+        <createIndex tableName="user" indexName="idx_user_phone">
+            <column name="phone_number"/>
+        </createIndex>
+        
+        <createIndex tableName="user" indexName="idx_user_oauth">
+            <column name="oauth_provider"/>
+            <column name="oauth_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

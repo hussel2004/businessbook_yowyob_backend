@@ -1,0 +1,83 @@
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '3.3.6'
+	id 'io.spring.dependency-management' version '1.1.6'
+}
+
+group = 'com.businessbook'
+version = '0.0.1-SNAPSHOT'
+description = 'reactiveBusinessbook'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+tasks.withType(JavaCompile) {
+	options.compilerArgs += [
+		'-Amapstruct.defaultComponentModel=spring',
+		'-Amapstruct.verbose=false'
+	]
+}
+
+configurations {
+	compileOnly {
+		extendsFrom annotationProcessor
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-elasticsearch'
+	implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+	implementation 'org.springframework.boot:spring-boot-starter-data-redis-reactive'
+	// Kafka
+	implementation 'org.springframework.kafka:spring-kafka'
+	
+	// Liquibase
+	implementation 'org.liquibase:liquibase-core'
+	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	implementation 'org.springframework.boot:spring-boot-starter-mail'
+	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+	implementation 'org.springframework:spring-jdbc'
+	
+	// PostgreSQL
+	implementation 'org.postgresql:postgresql'           // JDBC driver for Liquibase
+	implementation 'org.postgresql:r2dbc-postgresql'     // R2DBC driver for reactive access
+	
+	// Kernel JWT validation (JWKS + Nimbus)
+	implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+	
+	// MapStruct for DTO mapping
+	implementation 'org.mapstruct:mapstruct:1.6.3'
+	
+	// OpenAPI / Swagger
+	implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:2.6.0'
+	
+	// Jackson Java Time support
+	implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+	// Cloudinary
+	implementation 'com.cloudinary:cloudinary-http44:1.36.0'
+	
+	compileOnly 'org.projectlombok:lombok:1.18.36'
+	annotationProcessor 'org.projectlombok:lombok:1.18.36'
+	annotationProcessor 'org.projectlombok:lombok-mapstruct-binding:0.2.0'
+	annotationProcessor 'org.mapstruct:mapstruct-processor:1.6.3'
+	testImplementation 'org.springframework.boot:spring-boot-starter-test'
+	testImplementation 'io.projectreactor:reactor-test'
+	testImplementation 'org.springframework.security:spring-security-test'
+	testImplementation 'org.springframework.kafka:spring-kafka-test'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+	useJUnitPlatform()
+}

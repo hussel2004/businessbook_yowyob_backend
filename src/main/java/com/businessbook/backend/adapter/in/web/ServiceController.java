@@ -1,0 +1,105 @@
+package com.businessbook.backend.adapter.in.web;
+
+import com.businessbook.backend.adapter.in.web.dto.CreateServiceRequest;
+import com.businessbook.backend.adapter.in.web.dto.ServiceResponse;
+import com.businessbook.backend.adapter.in.web.dto.UpdateServiceRequest;
+import com.businessbook.backend.domain.service.model.Service;
+import com.businessbook.backend.domain.service.port.in.ServiceUseCase;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
+@Tag(name = "Services", description = "Organization services management")
+public class ServiceController {
+
+        private final ServiceUseCase serviceUseCase;
+
+        // --- Organization Services ---
+
+        @GetMapping("/organizations/{organizationId}/services")
+        @Operation(summary = "List organization services")
+        public Flux<ServiceResponse> getOrganizationServices(@PathVariable UUID organizationId) {
+                return serviceUseCase.getServicesByOrganization(organizationId)
+                                .map(this::toResponse);
+        }
+
+        @PostMapping("/organizations/{organizationId}/services")
+        @PreAuthorize("hasRole('USER')") // Further checked by service ownership
+        @ResponseStatus(HttpStatus.CREATED)
+        @Operation(summary = "Create service", description = "Add a new service to an organization")
+        public Mono<ServiceResponse> createService(
+                        @PathVariable UUID organizationId,
+                        @RequestBody CreateServiceRequest request) {
+                var command = new ServiceUseCase.CreateServiceCommand(
+                                request.agencyId(), request.categoryId(), request.name(), request.description(),
+                                request.priceType(), request.priceMin(), request.priceMax(), request.currency(),
+                                request.priceUnit(), request.durationMinutes(), request.imageUrl(), request.isActive());
+                return serviceUseCase.createService(organizationId, command)
+                                .map(this::toResponse);
+        }
+
+        // --- Direct Service Access ---
+
+        @GetMapping("/services/{id}")
+        @Operation(summary = "Get service", description = "Get service details by ID")
+        public Mono<ServiceResponse> getService(@PathVariable UUID id) {
+                return serviceUseCase.getServiceById(id)
+                                .map(this::toResponse);
+        }
+
+        @PutMapping("/services/{id}")
+        @PreAuthorize("hasRole('USER')")
+        @Operation(summary = "Update service")
+        public Mono<ServiceResponse> updateService(
+                        @PathVariable UUID id,
+                        @RequestBody UpdateServiceRequest request) {
+                var command = new ServiceUseCase.UpdateServiceCommand(
+                                request.agencyId(), request.categoryId(), request.name(), request.description(),
+                                request.priceType(), request.priceMin(), request.priceMax(), request.currency(),
+                                request.priceUnit(), request.durationMinutes(), request.isActive(),
+                                request.isFeatured(), request.imageUrl(), request.displayOrder());
+                return serviceUseCase.updateService(id, command)
+                                .map(this::toResponse);
+        }
+
+        @DeleteMapping("/services/{id}")
+        @PreAuthorize("hasRole('USER')")
+        @ResponseStatus(HttpStatus.NO_CONTENT)
+        @Operation(summary = "Delete service")
+        public Mono<Void> deleteService(@PathVariable UUID id) {
+                return serviceUseCase.deleteService(id);
+        }
+
+        // --- Helper ---
+
+        private ServiceResponse toResponse(Service service) {
+                return new ServiceResponse(
+                                service.getId(),
+                                service.getOrganizationId(),
+                                service.getAgencyId(),
+                                service.getCategoryId(),
+                                service.getName(),
+                                service.getDescription(),
+                                service.getPriceType(),
+                                service.getPriceMin(),
+                                service.getPriceMax(),
+                                service.getCurrency(),
+                                service.getPriceUnit(),
+                                service.getDisplayPrice(),
+                                service.getDurationMinutes(),
+                                service.getIsActive(),
+                                service.getIsFeatured(),
+                                service.getImageUrl(),
+                                service.getDisplayOrder());
+        }
+}

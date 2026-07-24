@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="060-seed-payment-methods" author="businessbook">
+        <comment>Seed payment methods for Africa</comment>
+        
+        <!-- Cash -->
+        <insert tableName="payment_method_type"><column name="code" value="cash"/><column name="name" value="Cash"/><column name="category" value="cash"/><column name="icon" value="payments"/><column name="display_order" value="1"/></insert>
+        
+        <!-- Mobile Money -->
+        <insert tableName="payment_method_type"><column name="code" value="orange_money"/><column name="name" value="Orange Money"/><column name="category" value="mobile_money"/><column name="icon" value="phone_android"/><column name="display_order" value="10"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="mtn_momo"/><column name="name" value="MTN Mobile Money"/><column name="category" value="mobile_money"/><column name="icon" value="phone_android"/><column name="display_order" value="11"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="moov_money"/><column name="name" value="Moov Money"/><column name="category" value="mobile_money"/><column name="icon" value="phone_android"/><column name="display_order" value="12"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="wave"/><column name="name" value="Wave"/><column name="category" value="mobile_money"/><column name="icon" value="waves"/><column name="display_order" value="13"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="mpesa"/><column name="name" value="M-Pesa"/><column name="category" value="mobile_money"/><column name="icon" value="phone_android"/><column name="display_order" value="14"/></insert>
+        
+        <!-- Cards -->
+        <insert tableName="payment_method_type"><column name="code" value="visa"/><column name="name" value="Visa"/><column name="category" value="card"/><column name="icon" value="credit_card"/><column name="display_order" value="20"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="mastercard"/><column name="name" value="Mastercard"/><column name="category" value="card"/><column name="icon" value="credit_card"/><column name="display_order" value="21"/></insert>
+        
+        <!-- Bank -->
+        <insert tableName="payment_method_type"><column name="code" value="bank_transfer"/><column name="name" value="Bank Transfer"/><column name="category" value="bank"/><column name="icon" value="account_balance"/><column name="display_order" value="30"/></insert>
+        <insert tableName="payment_method_type"><column name="code" value="cheque"/><column name="name" value="Cheque"/><column name="category" value="bank"/><column name="icon" value="receipt"/><column name="display_order" value="31"/></insert>
+        
+        <!-- Digital -->
+        <insert tableName="payment_method_type"><column name="code" value="paypal"/><column name="name" value="PayPal"/><column name="category" value="digital"/><column name="icon" value="account_balance_wallet"/><column name="display_order" value="40"/></insert>
+        
+      
+     
+    </changeSet>
+
+</databaseChangeLog>

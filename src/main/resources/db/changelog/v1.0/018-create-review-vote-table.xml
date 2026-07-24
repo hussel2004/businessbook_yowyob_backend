@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="018-create-review-vote-table" author="businessbook">
+        <comment>Create review_vote table for helpful/not helpful votes</comment>
+        
+        <createTable tableName="review_vote">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="review_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_review_vote_review" references="review(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_review_vote_actor" references="actor(id)" deleteCascade="true"/>
+            </column>
+            <column name="vote_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="report_reason" type="VARCHAR(255)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="review_vote" columnNames="review_id,actor_id,vote_type" constraintName="uq_review_vote"/>
+    </changeSet>
+
+</databaseChangeLog>

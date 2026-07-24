@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="066-add-account-type-to-user" author="businessbook">
+        <comment>Add account_type column to users table</comment>
+        
+        <addColumn tableName="user">
+            <column name="account_type" type="VARCHAR(50)" defaultValue="VISITOR">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+
+        <!-- Backfill existing users as VISITOR (default handled above but explicitly safe) -->
+        <update tableName="user">
+            <column name="account_type" value="VISITOR"/>
+            <where>account_type IS NULL</where>
+        </update>
+    </changeSet>
+
+</databaseChangeLog>

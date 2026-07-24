@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="017-create-review-table" author="businessbook">
+        <comment>Create polymorphic review table</comment>
+        
+        <createTable tableName="review">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            
+            <!-- Polymorphism -->
+            <column name="reviewable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reviewable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Author -->
+            <column name="author_id" type="UUID">
+                <constraints foreignKeyName="fk_review_author" references="actor(id)"/>
+            </column>
+            <column name="author_name" type="VARCHAR(150)"/>
+            
+            <!-- Content -->
+            <column name="rating" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="title" type="VARCHAR(255)"/>
+            <column name="content" type="TEXT"/>
+            
+            <!-- Verification -->
+            <column name="is_verified_purchase" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="visit_date" type="DATE"/>
+            
+            <!-- Moderation -->
+            <column name="status" type="VARCHAR(50)" defaultValue="published"/>
+            <column name="moderated_at" type="TIMESTAMP"/>
+            <column name="moderated_by" type="UUID"/>
+            <column name="moderation_reason" type="TEXT"/>
+            
+            <!-- Engagement -->
+            <column name="helpful_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="not_helpful_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="report_count" type="INTEGER" defaultValueNumeric="0"/>
+            
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="review" indexName="idx_review_reviewable">
+            <column name="reviewable_type"/>
+            <column name="reviewable_id"/>
+        </createIndex>
+        <createIndex tableName="review" indexName="idx_review_author">
+            <column name="author_id"/>
+        </createIndex>
+        <createIndex tableName="review" indexName="idx_review_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="review" indexName="idx_review_rating">
+            <column name="rating"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

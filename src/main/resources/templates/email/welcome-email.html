@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bienvenue sur BusinessBook!</title>
+</head>
+
+<body
+    style="margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7fa;">
+    <table role="presentation" style="width: 100%; border-collapse: collapse;">
+        <tr>
+            <td align="center" style="padding: 40px 0;">
+                <table role="presentation"
+                    style="width: 600px; max-width: 100%; border-collapse: collapse; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);">
+                    <!-- Header -->
+                    <tr>
+                        <td
+                            style="padding: 40px 40px 20px; text-align: center; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 12px 12px 0 0;">
+                            <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 700;">
+                                🎉 Bienvenue!
+                            </h1>
+                        </td>
+                    </tr>
+
+                    <!-- Content -->
+                    <tr>
+                        <td style="padding: 40px;">
+                            <h2 style="margin: 0 0 20px; color: #1e293b; font-size: 24px; font-weight: 600;">
+                                Votre compte est vérifié !
+                            </h2>
+
+                            <p style="margin: 0 0 20px; color: #475569; font-size: 16px; line-height: 1.6;">
+                                Bonjour <strong th:text="${userName}">Utilisateur</strong>,
+                            </p>
+
+                            <p style="margin: 0 0 30px; color: #475569; font-size: 16px; line-height: 1.6;">
+                                Félicitations ! Votre adresse email a été vérifiée avec succès. Vous avez maintenant
+                                accès à toutes les fonctionnalités de BusinessBook.
+                            </p>
+
+                            <!-- Success Icon -->
+                            <div style="text-align: center; padding: 20px 0;">
+                                <div
+                                    style="display: inline-block; width: 80px; height: 80px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-radius: 50%; line-height: 80px; font-size: 40px;">
+                                    ✓
+                                </div>
+                            </div>
+
+                            <!-- What's Next -->
+                            <h3 style="margin: 30px 0 20px; color: #1e293b; font-size: 18px; font-weight: 600;">
+                                Que faire maintenant ?
+                            </h3>
+
+                            <table role="presentation" style="width: 100%; border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #e2e8f0;">
+                                        <span style="font-size: 20px; margin-right: 12px;">🏢</span>
+                                        <span style="color: #475569; font-size: 14px;">Créez votre fiche
+                                            entreprise</span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 12px 0; border-bottom: 1px solid #e2e8f0;">
+                                        <span style="font-size: 20px; margin-right: 12px;">⭐</span>
+                                        <span style="color: #475569; font-size: 14px;">Laissez des avis sur les
+                                            entreprises</span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="padding: 12px 0;">
+                                        <span style="font-size: 20px; margin-right: 12px;">❤️</span>
+                                        <span style="color: #475569; font-size: 14px;">Ajoutez des entreprises à vos
+                                            favoris</span>
+                                    </td>
+                                </tr>
+                            </table>
+
+                            <!-- CTA Buttons -->
+                            <table role="presentation"
+                                style="width: 100%; border-collapse: collapse; margin-top: 30px;">
+                                <tr>
+                                    <td align="center" style="padding: 10px;">
+                                        <a th:href="${dashboardLink}"
+                                            style="display: inline-block; padding: 14px 30px; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 8px; margin-right: 10px;">
+                                            📊 Mon Tableau de bord
+                                        </a>
+                                        <a th:href="${exploreLink}"
+                                            style="display: inline-block; padding: 14px 30px; background-color: #f1f5f9; color: #475569; text-decoration: none; font-size: 14px; font-weight: 600; border-radius: 8px;">
+                                            🔍 Explorer
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td
+                            style="padding: 30px 40px; background-color: #f8fafc; border-radius: 0 0 12px 12px; text-align: center;">
+                            <p style="margin: 0 0 10px; color: #94a3b8; font-size: 12px;">
+                                © 2026 BusinessBook. Tous droits réservés.
+                            </p>
+                            <p style="margin: 0; color: #94a3b8; font-size: 12px;">
+                                L'annuaire des entreprises africaines certifiées
+                            </p>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+
+</html>

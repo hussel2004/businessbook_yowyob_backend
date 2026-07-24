@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="013-create-service-tag-tables" author="businessbook">
+        <comment>Create service_tag and service_tag_link tables</comment>
+        
+        <createTable tableName="service_tag">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="slug" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <createTable tableName="service_tag_link">
+            <column name="service_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_service_tag_service" references="service(id)" deleteCascade="true"/>
+            </column>
+            <column name="tag_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_service_tag_tag" references="service_tag(id)" deleteCascade="true"/>
+            </column>
+        </createTable>
+        
+        <addPrimaryKey tableName="service_tag_link" columnNames="service_id,tag_id" constraintName="pk_service_tag_link"/>
+    </changeSet>
+
+</databaseChangeLog>

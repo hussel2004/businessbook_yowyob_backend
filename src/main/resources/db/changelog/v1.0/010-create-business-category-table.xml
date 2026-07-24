@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="010-create-business-category-table" author="businessbook">
+        <comment>Create business_category table for hierarchical categories</comment>
+        
+        <createTable tableName="business_category">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="parent_id" type="UUID">
+                <constraints foreignKeyName="fk_category_parent" references="business_category(id)"/>
+            </column>
+            
+            <column name="code" type="VARCHAR(50)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="slug" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            
+            <!-- Visual -->
+            <column name="icon" type="VARCHAR(100)"/>
+            <column name="color" type="VARCHAR(7)"/>
+            <column name="image_url" type="VARCHAR(500)"/>
+            
+            <!-- Hierarchy -->
+            <column name="level" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="path" type="TEXT"/>
+            
+            <!-- Display -->
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_featured" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <!-- Stats -->
+            <column name="organization_count" type="INTEGER" defaultValueNumeric="0"/>
+            
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="business_category" indexName="idx_category_parent">
+            <column name="parent_id"/>
+        </createIndex>
+        <createIndex tableName="business_category" indexName="idx_category_slug">
+            <column name="slug"/>
+        </createIndex>
+        <createIndex tableName="business_category" indexName="idx_category_path">
+            <column name="path"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

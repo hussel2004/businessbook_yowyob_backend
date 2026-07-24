@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="045-create-organization-brand-table" author="businessbook">
+        <createTable tableName="organization_brand">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_brand_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="brand_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_brand_brand" references="brand(id)" deleteCascade="true"/>
+            </column>
+            <column name="relationship_type" type="VARCHAR(50)" defaultValue="sells"/>
+            <column name="is_authorized" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="notes" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="organization_brand" columnNames="organization_id,brand_id" constraintName="uq_org_brand"/>
+
+        <createIndex tableName="organization_brand" indexName="idx_org_brand_org">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

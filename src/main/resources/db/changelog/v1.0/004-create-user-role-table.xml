@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="004-create-user-role-table" author="businessbook">
+        <comment>Create user_role junction table</comment>
+        
+        <createTable tableName="user_role">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="user_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_user_role_user" references="user(id)" deleteCascade="true"/>
+            </column>
+            <column name="role_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_user_role_role" references="role(id)" deleteCascade="true"/>
+            </column>
+            <column name="organization_id" type="UUID"/>
+            <column name="granted_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="granted_by" type="UUID"/>
+            <column name="expires_at" type="TIMESTAMP"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="user_role" columnNames="user_id,role_id,organization_id" constraintName="uq_user_role_org"/>
+        
+        <createIndex tableName="user_role" indexName="idx_user_role_user">
+            <column name="user_id"/>
+        </createIndex>
+        
+        <createIndex tableName="user_role" indexName="idx_user_role_org">
+            <column name="organization_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

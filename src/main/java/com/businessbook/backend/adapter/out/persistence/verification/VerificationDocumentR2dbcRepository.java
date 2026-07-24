@@ -1,0 +1,28 @@
+package com.businessbook.backend.adapter.out.persistence.verification;
+
+import org.springframework.data.r2dbc.repository.Query;
+import org.springframework.data.r2dbc.repository.R2dbcRepository;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.util.UUID;
+
+/**
+ * R2DBC repository for VerificationDocument entities.
+ */
+@Repository
+public interface VerificationDocumentR2dbcRepository extends R2dbcRepository<VerificationDocumentEntity, UUID> {
+
+    Flux<VerificationDocumentEntity> findByOrganizationId(UUID organizationId);
+
+    @Query("SELECT * FROM verification_document WHERE status = :status " +
+            "ORDER BY created_at ASC LIMIT :limit OFFSET :offset")
+    Flux<VerificationDocumentEntity> findByStatus(String status, int offset, int limit);
+
+    @Query("SELECT COUNT(*) FROM verification_document WHERE status = :status")
+    Mono<Long> countByStatus(String status);
+
+    @Query("SELECT EXISTS(SELECT 1 FROM verification_document WHERE organization_id = :organizationId AND status = 'approved')")
+    Mono<Boolean> existsApprovedByOrganizationId(UUID organizationId);
+}

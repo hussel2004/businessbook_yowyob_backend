@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="042-create-gallery-item-like-table" author="businessbook">
+        <createTable tableName="gallery_item_like">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="gallery_item_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_item_like_item" references="gallery_item(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_item_like_actor" references="actor(id)" deleteCascade="true"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="gallery_item_like" columnNames="gallery_item_id,actor_id" constraintName="uq_gallery_item_like"/>
+    </changeSet>
+
+</databaseChangeLog>

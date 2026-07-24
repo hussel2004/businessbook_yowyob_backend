@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="009-create-organization-member-table" author="businessbook">
+        <comment>Create organization_member table for team</comment>
+        
+        <createTable tableName="organization_member">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_member_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_member_actor" references="actor(id)" deleteCascade="true"/>
+            </column>
+            
+            <!-- Role -->
+            <column name="role" type="VARCHAR(50)" defaultValue="member"/>
+            <column name="title" type="VARCHAR(200)"/>
+            
+            <!-- Status -->
+            <column name="status" type="VARCHAR(50)" defaultValue="active"/>
+            <column name="invited_at" type="TIMESTAMP"/>
+            <column name="joined_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            
+            <!-- Permissions -->
+            <column name="can_edit" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="can_publish" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="can_manage_members" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="organization_member" columnNames="organization_id,actor_id" constraintName="uq_org_member"/>
+
+        <createIndex tableName="organization_member" indexName="idx_org_member_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="organization_member" indexName="idx_org_member_actor">
+            <column name="actor_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="059-seed-languages" author="businessbook">
+        <comment>Seed languages</comment>
+        
+        <!-- International languages -->
+        <insert tableName="language"><column name="code" value="fr"/><column name="name" value="French"/><column name="native_name" value="Français"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="1"/></insert>
+        <insert tableName="language"><column name="code" value="en"/><column name="name" value="English"/><column name="native_name" value="English"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="2"/></insert>
+        <insert tableName="language"><column name="code" value="es"/><column name="name" value="Spanish"/><column name="native_name" value="Español"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="3"/></insert>
+        <insert tableName="language"><column name="code" value="de"/><column name="name" value="German"/><column name="native_name" value="Deutsch"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="4"/></insert>
+        <insert tableName="language"><column name="code" value="ar"/><column name="name" value="Arabic"/><column name="native_name" value="العربية"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="5"/></insert>
+        <insert tableName="language"><column name="code" value="pt"/><column name="name" value="Portuguese"/><column name="native_name" value="Português"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="6"/></insert>
+        <insert tableName="language"><column name="code" value="zh"/><column name="name" value="Chinese"/><column name="native_name" value="中文"/><column name="is_regional" valueBoolean="false"/><column name="display_order" value="7"/></insert>
+        
+        <!-- African languages -->
+        <insert tableName="language"><column name="code" value="sw"/><column name="name" value="Swahili"/><column name="native_name" value="Kiswahili"/><column name="is_regional" valueBoolean="true"/><column name="display_order" value="10"/></insert>
+        <insert tableName="language"><column name="code" value="ha"/><column name="name" value="Hausa"/><column name="native_name" value="Hausa"/><column name="is_regional" valueBoolean="true"/><column name="display_order" value="11"/></insert>
+        <insert tableName="language"><column name="code" value="yo"/><column name="name" value="Yoruba"/><column name="native_name" value="Yorùbá"/><column name="is_regional" valueBoolean="true"/><column name="display_order" value="12"/></insert>
+        <insert tableName="language"><column name="code" value="ig"/><column name="name" value="Igbo"/><column name="native_name" value="Igbo"/><column name="is_regional" valueBoolean="true"/><column name="display_order" value="13"/></insert>
+        
+        <!-- Cameroonian languages -->
+        <insert tableName="language"><column name="code" value="ewo"/><column name="name" value="Ewondo"/><column name="native_name" value="Ewondo"/><column name="is_regional" valueBoolean="true"/><column name="country_code" value="CM"/><column name="display_order" value="20"/></insert>
+        <insert tableName="language"><column name="code" value="dua"/><column name="name" value="Douala"/><column name="native_name" value="Duálá"/><column name="is_regional" valueBoolean="true"/><column name="country_code" value="CM"/><column name="display_order" value="21"/></insert>
+        <insert tableName="language"><column name="code" value="bam"/><column name="name" value="Bamileke"/><column name="native_name" value="Bamiléké"/><column name="is_regional" valueBoolean="true"/><column name="country_code" value="CM"/><column name="display_order" value="22"/></insert>
+        <insert tableName="language"><column name="code" value="ful"/><column name="name" value="Fulfulde"/><column name="native_name" value="Fulfulde"/><column name="is_regional" valueBoolean="true"/><column name="country_code" value="CM"/><column name="display_order" value="23"/></insert>
+        <insert tableName="language"><column name="code" value="cpf"/><column name="name" value="Cameroonian Pidgin"/><column name="native_name" value="Pidgin"/><column name="is_regional" valueBoolean="true"/><column name="country_code" value="CM"/><column name="display_order" value="24"/></insert>
+    </changeSet>
+
+</databaseChangeLog>

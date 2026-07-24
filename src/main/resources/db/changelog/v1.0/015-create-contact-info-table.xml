@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="015-create-contact-info-table" author="businessbook">
+        <comment>Create polymorphic contact_info table</comment>
+        
+        <createTable tableName="contact_info">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            
+            <!-- Polymorphism -->
+            <column name="contactable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contactable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Contact type -->
+            <column name="contact_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label" type="VARCHAR(100)"/>
+            <column name="value" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Flags -->
+            <column name="is_primary" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_verified" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="contact_info" indexName="idx_contact_contactable">
+            <column name="contactable_type"/>
+            <column name="contactable_id"/>
+        </createIndex>
+        <createIndex tableName="contact_info" indexName="idx_contact_type">
+            <column name="contact_type"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

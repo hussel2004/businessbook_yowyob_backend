@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="031-create-verification-request-table" author="businessbook">
+        <createTable tableName="verification_request">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_verif_req_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="verification_type" type="VARCHAR(100)" defaultValue="standard"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="pending"/>
+            <column name="submitted_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="submitted_by" type="UUID"/>
+            <column name="reviewed_at" type="TIMESTAMP"/>
+            <column name="reviewed_by" type="UUID"/>
+            <column name="result" type="VARCHAR(50)"/>
+            <column name="rejection_reason" type="TEXT"/>
+            <column name="notes" type="TEXT"/>
+            <column name="expires_at" type="TIMESTAMP"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="verification_request" indexName="idx_verif_req_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="verification_request" indexName="idx_verif_req_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

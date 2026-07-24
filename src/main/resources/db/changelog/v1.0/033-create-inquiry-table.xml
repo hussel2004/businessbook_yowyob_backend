@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="033-create-inquiry-table" author="businessbook">
+        <createTable tableName="inquiry">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_inquiry_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="agency_id" type="UUID">
+                <constraints foreignKeyName="fk_inquiry_agency" references="agency(id)"/>
+            </column>
+            <column name="sender_id" type="UUID">
+                <constraints foreignKeyName="fk_inquiry_sender" references="actor(id)"/>
+            </column>
+            <column name="sender_name" type="VARCHAR(200)"/>
+            <column name="sender_email" type="VARCHAR(255)"/>
+            <column name="sender_phone" type="VARCHAR(50)"/>
+            <column name="subject" type="VARCHAR(255)"/>
+            <column name="message" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="inquiry_type" type="VARCHAR(100)"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="new"/>
+            <column name="read_at" type="TIMESTAMP"/>
+            <column name="replied_at" type="TIMESTAMP"/>
+            <column name="reply_message" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="inquiry" indexName="idx_inquiry_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="inquiry" indexName="idx_inquiry_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

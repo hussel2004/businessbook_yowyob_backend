@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="027-create-analytics-daily-table" author="businessbook">
+        <createTable tableName="analytics_daily">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="target_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="target_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="views" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="unique_views" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="clicks_phone" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="clicks_website" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="clicks_whatsapp" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="clicks_email" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="clicks_directions" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="search_appearances" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="favorites_added" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="shares" type="INTEGER" defaultValueNumeric="0"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="analytics_daily" columnNames="target_type,target_id,date" constraintName="uq_analytics_daily"/>
+
+        <createIndex tableName="analytics_daily" indexName="idx_analytics_daily_date">
+            <column name="date"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="061-seed-categories-v4-force" author="businessbook">
+        <comment>Seed business categories from Frontend2 data with images</comment>
+        
+        <!-- Cleanup old categories if needed (careful in prod, but this is seed) -->
+        <delete tableName="business_category"/>
+        
+        <!-- 1. AGRICULTURE & ÉLEVAGE -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0001-0000-0000-000000000001"/>
+            <column name="code" value="agriculture"/>
+            <column name="name" value="Agriculture &amp; Élevage"/>
+            <column name="slug" value="agriculture-elevage"/>
+            <column name="icon" value="sprout"/>
+            <column name="color" value="#7CB342"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1625246333195-58197bd47f3b?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="1"/>
+            <column name="organization_count" valueNumeric="125"/>
+        </insert>
+
+        <!-- 2. COMMERCE & DISTRIBUTION -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0002-0000-0000-000000000002"/>
+            <column name="code" value="commerce"/>
+            <column name="name" value="Commerce &amp; Distribution"/>
+            <column name="slug" value="commerce-distribution"/>
+            <column name="icon" value="shopping-bag"/>
+            <column name="color" value="#FB8C00"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1578916171728-5666d5264314?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="2"/>
+            <column name="organization_count" valueNumeric="342"/>
+        </insert>
+
+        <!-- 3. ARTISANAT & SERVICES -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0003-0000-0000-000000000003"/>
+            <column name="code" value="artisanat"/>
+            <column name="name" value="Artisanat &amp; Services de Proximité"/>
+            <column name="slug" value="artisanat-services"/>
+            <column name="icon" value="hammer"/>
+            <column name="color" value="#5D4037"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="3"/>
+            <column name="organization_count" valueNumeric="215"/>
+        </insert>
+
+        <!-- 4. FINANCE & PRO -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0004-0000-0000-000000000004"/>
+            <column name="code" value="finance"/>
+            <column name="name" value="Finance &amp; Services Professionnels"/>
+            <column name="slug" value="finance-pro"/>
+            <column name="icon" value="banknote"/>
+            <column name="color" value="#00ACC1"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1554224155-984ce6474fb8?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="4"/>
+            <column name="organization_count" valueNumeric="98"/>
+        </insert>
+
+        <!-- 5. TECHNOLOGY -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0005-0000-0000-000000000005"/>
+            <column name="code" value="technology"/>
+            <column name="name" value="Technologie &amp; Digital"/>
+            <column name="slug" value="technologie-digital"/>
+            <column name="icon" value="laptop"/>
+            <column name="color" value="#3949AB"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="5"/>
+            <column name="organization_count" valueNumeric="156"/>
+        </insert>
+
+        <!-- 6. INDUSTRIE & BTP -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0006-0000-0000-000000000006"/>
+            <column name="code" value="industrie"/>
+            <column name="name" value="Industrie &amp; BTP"/>
+            <column name="slug" value="industrie-btp"/>
+            <column name="icon" value="factory"/>
+            <column name="color" value="#546E7A"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="6"/>
+            <column name="organization_count" valueNumeric="87"/>
+        </insert>
+
+        <!-- 7. TRANSPORT -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0007-0000-0000-000000000007"/>
+            <column name="code" value="transport"/>
+            <column name="name" value="Transport &amp; Logistique"/>
+            <column name="slug" value="transport-logistique"/>
+            <column name="icon" value="bus"/>
+            <column name="color" value="#E65100"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="7"/>
+            <column name="organization_count" valueNumeric="112"/>
+        </insert>
+
+        <!-- 8. SANTE -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0008-0000-0000-000000000008"/>
+            <column name="code" value="sante"/>
+            <column name="name" value="Santé &amp; Bien-être"/>
+            <column name="slug" value="sante-bien-etre"/>
+            <column name="icon" value="stethoscope"/>
+            <column name="color" value="#E91E63"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="8"/>
+            <column name="organization_count" valueNumeric="178"/>
+        </insert>
+
+        <!-- 9. EDUCATION -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0009-0000-0000-000000000009"/>
+            <column name="code" value="education"/>
+            <column name="name" value="Éducation &amp; Formation"/>
+            <column name="slug" value="education-formation"/>
+            <column name="icon" value="graduation-cap"/>
+            <column name="color" value="#43A047"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="9"/>
+            <column name="organization_count" valueNumeric="95"/>
+        </insert>
+
+        <!-- 10. TOURISME -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0010-0000-0000-000000000010"/>
+            <column name="code" value="tourisme"/>
+            <column name="name" value="Tourisme, Restauration &amp; Loisirs"/>
+            <column name="slug" value="tourisme-restauration"/>
+            <column name="icon" value="utensils"/>
+            <column name="color" value="#FBC02D"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="10"/>
+            <column name="organization_count" valueNumeric="230"/>
+        </insert>
+
+        <!-- 11. IMMOBILIER -->
+        <insert tableName="business_category">
+            <column name="id" value="a1b2c3d4-0011-0000-0000-000000000011"/>
+            <column name="code" value="immobilier"/>
+            <column name="name" value="Immobilier &amp; Services Divers"/>
+            <column name="slug" value="immobilier-services"/>
+            <column name="icon" value="building-2"/>
+            <column name="color" value="#607D8B"/>
+            <column name="image_url" value="https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&amp;fit=crop&amp;w=400&amp;q=80"/>
+            <column name="level" valueNumeric="0"/>
+            <column name="display_order" value="11"/>
+            <column name="organization_count" valueNumeric="65"/>
+        </insert>
+
+    </changeSet>
+
+</databaseChangeLog>

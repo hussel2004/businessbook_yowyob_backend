@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="072-update-category-images-to-local" author="businessbook">
+        <comment>Update category images to use local paths for faster rendering</comment>
+        
+        <sql><![CDATA[
+UPDATE business_category SET image_url = '/images/categories/' || slug || '.jpg' WHERE slug IN (
+    'agriculture-vivriere-maraichere',
+    'elevage-bovin-porcin-volaille',
+    'peche-pisciculture',
+    'transformation-agro-alimentaire',
+    'supermarches-alimentation',
+    'boutiques-mode-vetements',
+    'electronique-informatique-telephones',
+    'electromenager-maison',
+    'quincaillerie-materiaux-construction',
+    'pieces-detachees-auto-moto',
+    'cosmetiques-parfumerie-beaute',
+    'marches-vivres-frais',
+    'coiffure-instituts-beaute-spa',
+    'couture-mode-sur-mesure',
+    'pressing-nettoyage',
+    'mecanique-entretien-vehicules',
+    'plomberie-electricite-bricolage',
+    'imprimerie-infographie-design',
+    'reparation-electronique-informatique',
+    'froid-climatisation',
+    'menuiserie-bois-alu-soudure',
+    'securite-gardiennage',
+    'hopitaux-cliniques-centres-sante',
+    'ecoles-colleges-lycees',
+    'hotels-auberges-hebergement',
+    'restaurants-traiteurs',
+    'snack-bars-cabarets-vie-nocturne',
+    'boulangeries-patisseries',
+    'btp-construction-genie-civil',
+    'transport-logistique',
+    'industrie-manufacture',
+    'energie-environnement'
+);
+        ]]></sql>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,96 @@
+package com.businessbook.backend.infrastructure.security;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/**
+ * Valide les JWT émis par le kernel YowYob et alimente le contexte Spring Security.
+ *
+ * Claims kernel attendus :
+ *   sub         → userId (UUID)
+ *   tid         → tenantId (UUID)
+ *   oid         → organizationId (UUID, optionnel)
+ *   permissions → List<String> ex. ["BUSINESS_OWNER", "ROLE_BUSINESS_OWNER", ...]
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class JwtAuthenticationFilter implements WebFilter {
+
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    private final ReactiveJwtDecoder kernelJwtDecoder;
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        String token = extractToken(exchange.getRequest());
+        if (!StringUtils.hasText(token)) {
+            return chain.filter(exchange);
+        }
+
+        return kernelJwtDecoder.decode(token)
+                .flatMap(jwt -> {
+                    UUID userId = parseUuid(jwt.getSubject());
+                    if (userId == null) {
+                        log.debug("JWT sub '{}' n'est pas un UUID valide — authentification ignorée", jwt.getSubject());
+                        return chain.filter(exchange);
+                    }
+
+                    UUID tenantId = parseUuid(jwt.getClaimAsString("tid"));
+                    UUID orgId = parseUuid(jwt.getClaimAsString("oid"));
+
+                    List<String> rawPermissions = jwt.getClaimAsStringList("permissions");
+                    List<String> permissions = rawPermissions != null ? rawPermissions : List.of();
+
+                    // Chaque permission devient une GrantedAuthority directement.
+                    // Le kernel émet déjà les formes "ROLE_X" et "X" en parallèle.
+                    List<SimpleGrantedAuthority> authorities = permissions.stream()
+                            .map(SimpleGrantedAuthority::new)
+                            .collect(Collectors.toList());
+
+                    AuthenticatedUser principal = new AuthenticatedUser(userId, tenantId, orgId, permissions, token);
+                    UsernamePasswordAuthenticationToken auth =
+                            new UsernamePasswordAuthenticationToken(principal, null, authorities);
+
+                    return chain.filter(exchange)
+                            .contextWrite(ReactiveSecurityContextHolder.withAuthentication(auth));
+                })
+                .onErrorResume(ex -> {
+                    log.debug("JWT kernel invalide ou expiré : {}", ex.getMessage());
+                    return chain.filter(exchange);
+                });
+    }
+
+    private String extractToken(ServerHttpRequest request) {
+        String bearer = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (StringUtils.hasText(bearer) && bearer.startsWith(BEARER_PREFIX)) {
+            return bearer.substring(BEARER_PREFIX.length());
+        }
+        return null;
+    }
+
+    private UUID parseUuid(String value) {
+        if (!StringUtils.hasText(value)) return null;
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+}

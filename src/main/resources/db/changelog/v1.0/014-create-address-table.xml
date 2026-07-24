@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="014-create-address-table" author="businessbook">
+        <comment>Create polymorphic address table</comment>
+        
+        <createTable tableName="address">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            
+            <!-- Polymorphism -->
+            <column name="addressable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="addressable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Type -->
+            <column name="address_type" type="VARCHAR(50)" defaultValue="main"/>
+            <column name="label" type="VARCHAR(100)"/>
+            
+            <!-- Address -->
+            <column name="street_line_1" type="VARCHAR(255)"/>
+            <column name="street_line_2" type="VARCHAR(255)"/>
+            <column name="neighborhood" type="VARCHAR(150)"/>
+            <column name="city" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state_province" type="VARCHAR(150)"/>
+            <column name="postal_code" type="VARCHAR(20)"/>
+            <column name="po_box" type="VARCHAR(50)"/>
+            <column name="country_code" type="VARCHAR(2)" defaultValue="CM"/>
+            
+            <!-- Geolocation -->
+            <column name="latitude" type="DECIMAL(10,8)"/>
+            <column name="longitude" type="DECIMAL(11,8)"/>
+            
+            <!-- African context -->
+            <column name="landmark" type="TEXT"/>
+            <column name="directions" type="TEXT"/>
+            
+            <column name="is_default" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true"/>
+            
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="address" indexName="idx_address_addressable">
+            <column name="addressable_type"/>
+            <column name="addressable_id"/>
+        </createIndex>
+        <createIndex tableName="address" indexName="idx_address_city">
+            <column name="city"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="011-create-organization-category-table" author="businessbook">
+        <comment>Create organization_category junction table</comment>
+        
+        <createTable tableName="organization_category">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_cat_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="category_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_org_cat_cat" references="business_category(id)" deleteCascade="true"/>
+            </column>
+            
+            <column name="is_primary" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="organization_category" columnNames="organization_id,category_id" constraintName="uq_org_category"/>
+
+        <createIndex tableName="organization_category" indexName="idx_org_category_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="organization_category" indexName="idx_org_category_cat">
+            <column name="category_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

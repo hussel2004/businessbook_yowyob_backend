@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="007-create-opening-hours-table" author="businessbook">
+        <comment>Create opening_hours table</comment>
+        
+        <createTable tableName="opening_hours">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="agency_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_opening_hours_agency" references="agency(id)" deleteCascade="true"/>
+            </column>
+            
+            <!-- Day -->
+            <column name="day_of_week" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            
+            <!-- Hours -->
+            <column name="opens_at" type="TIME"/>
+            <column name="closes_at" type="TIME"/>
+            <column name="is_closed" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_24h" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <!-- Second shift -->
+            <column name="opens_at_2" type="TIME"/>
+            <column name="closes_at_2" type="TIME"/>
+            
+            <column name="notes" type="VARCHAR(255)"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="opening_hours" columnNames="agency_id,day_of_week" constraintName="uq_opening_hours_agency_day"/>
+
+        <createIndex tableName="opening_hours" indexName="idx_opening_hours_agency">
+            <column name="agency_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

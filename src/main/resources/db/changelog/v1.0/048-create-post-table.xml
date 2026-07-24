@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="048-create-post-table" author="businessbook">
+        <createTable tableName="post">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_post_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="author_id" type="UUID">
+                <constraints foreignKeyName="fk_post_author" references="actor(id)"/>
+            </column>
+            <column name="post_type" type="VARCHAR(50)" defaultValue="update"/>
+            <column name="title" type="VARCHAR(255)"/>
+            <column name="slug" type="VARCHAR(255)"/>
+            <column name="content" type="TEXT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="excerpt" type="TEXT"/>
+            <column name="cover_image_url" type="VARCHAR(500)"/>
+            <column name="media_ids" type="TEXT"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="draft"/>
+            <column name="published_at" type="TIMESTAMP"/>
+            <column name="is_pinned" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="is_featured" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="views_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="likes_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="comments_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="shares_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="post" indexName="idx_post_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="post" indexName="idx_post_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="post" indexName="idx_post_published">
+            <column name="published_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

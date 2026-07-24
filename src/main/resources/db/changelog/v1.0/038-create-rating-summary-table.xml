@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="038-create-rating-summary-table" author="businessbook">
+        <createTable tableName="rating_summary">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="ratable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="ratable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_ratings" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="average_rating" type="DECIMAL(2,1)"/>
+            <column name="rating_1_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_2_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_3_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_4_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_5_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="rating_summary" columnNames="ratable_type,ratable_id" constraintName="uq_rating_summary"/>
+    </changeSet>
+
+</databaseChangeLog>

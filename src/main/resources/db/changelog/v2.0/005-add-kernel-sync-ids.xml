@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Ajoute les IDs retournés par le kernel YowYob après synchronisation :
+        - actor.kernel_business_actor_id : ID du BusinessActor créé via POST /api/actors/onboarding
+        - organization.kernel_org_id     : ID de l'organisation créée via POST /api/organizations
+    -->
+    <changeSet id="v2.0-005-add-kernel-sync-ids" author="businessbook">
+        <addColumn tableName="actor">
+            <column name="kernel_business_actor_id" type="uuid"/>
+        </addColumn>
+        <addColumn tableName="organization">
+            <column name="kernel_org_id" type="uuid"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

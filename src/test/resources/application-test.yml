@@ -1,0 +1,60 @@
+spring:
+  application:
+    name: businessbook-backend-test
+
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5433/businessbook
+    username: businessbook
+    password: businessbook
+    pool:
+      enabled: true
+      initial-size: 2
+      max-size: 5
+
+  # Use blocking JDBC for Liquibase
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    url: jdbc:postgresql://localhost:5433/businessbook
+    user: businessbook
+    password: businessbook
+    drop-first: false 
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+    elasticsearch:
+      repositories:
+        enabled: false
+
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: businessbook-test-group
+      auto-offset-reset: earliest
+
+  # Disable email sending for tests
+  mail:
+    host: localhost
+    port: 1025
+    username: test
+    password: test
+
+app:
+  security:
+    jwt:
+      secret: "YmQ5ZjEyMzQ1Njc4OTBhYmNkZWYwMTIzNDU2Nzg5MGFiY2RlZjAxMjM0NTY3ODkwYWJjZGVmMDEyMzQ1Njc4OQ=="
+      access-token-expiration-ms: 3600000
+      refresh-token-expiration-ms: 604800000
+    max-login-attempts: 5
+    lockout-duration-minutes: 30
+  upload:
+    path: ./build/test-uploads
+    base-url: /test-uploads
+
+logging:
+  level:
+    root: INFO
+    com.businessbook.backend: DEBUG
+    org.springframework.r2dbc: INFO

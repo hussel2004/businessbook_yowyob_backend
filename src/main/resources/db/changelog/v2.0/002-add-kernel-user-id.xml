@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Ajout de la colonne kernel_user_id (UUID opaque, sans FK locale) aux tables
+        qui référencent un utilisateur via actor_id ou user_id.
+        Le kernel YowYob est la source de vérité pour l'identité des utilisateurs.
+
+        Colonne nullable pour permettre une migration progressive des données existantes.
+        Sera rendue NOT NULL après backfill via le script de migration de données.
+    -->
+
+    <changeSet id="v2.0-002-add-kernel-user-id-organization" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table organization (owner kernel)</comment>
+        <addColumn tableName="organization">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+        <createIndex tableName="organization" indexName="idx_organization_kernel_user">
+            <column name="kernel_user_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-review" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table review (auteur kernel)</comment>
+        <addColumn tableName="review">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-favorite" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table favorite</comment>
+        <addColumn tableName="favorite">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-comment" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table comment</comment>
+        <addColumn tableName="comment">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-inquiry" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table inquiry</comment>
+        <addColumn tableName="inquiry">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-notification" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table notification</comment>
+        <addColumn tableName="notification">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-notification-preference" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table notification_preference</comment>
+        <addColumn tableName="notification_preference">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-post" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table post</comment>
+        <addColumn tableName="post">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-quick-rating" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table quick_rating</comment>
+        <addColumn tableName="quick_rating">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-subscription" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table subscription</comment>
+        <addColumn tableName="subscription">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-002-add-kernel-user-id-organization-member" author="businessbook">
+        <comment>Ajouter kernel_user_id à la table organization_member</comment>
+        <addColumn tableName="organization_member">
+            <column name="kernel_user_id" type="UUID">
+                <constraints nullable="true"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

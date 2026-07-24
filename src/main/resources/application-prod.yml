@@ -1,0 +1,103 @@
+# =============================================================================
+# BUSINESSBOOK BACKEND - Production Configuration (Railway)
+# =============================================================================
+# This configuration overrides application.yml for production deployment
+
+spring:
+  r2dbc:
+    url: ${DATABASE_URL:r2dbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?sslMode=require}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    pool:
+      enabled: true
+      initial-size: 5
+      max-size: 20
+
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?ssl=true&sslmode=require
+    user: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    drop-first: false
+    default-schema: public
+    liquibase-schema: public
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+    elasticsearch:
+      repositories:
+        enabled: false
+
+  kafka:
+    enabled: false
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: businessbook-group
+      auto-offset-reset: earliest
+
+  # Email Configuration (Production - Brevo SMTP)
+  mail:
+    host: ${MAIL_HOST:smtp-relay.brevo.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: ${MAIL_STARTTLS_ENABLED:true}
+            required: ${MAIL_STARTTLS_REQUIRED:true}
+          ssl:
+            enable: ${MAIL_SSL_ENABLED:false}
+            trust: ${MAIL_SSL_TRUST:*}
+          connectiontimeout: ${MAIL_TIMEOUT:15000}
+          timeout: ${MAIL_TIMEOUT:15000}
+          writetimeout: ${MAIL_TIMEOUT:15000}
+
+  thymeleaf:
+    cache: true
+
+server:
+  port: ${PORT:8080}
+  address: 0.0.0.0
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    mail:
+      enabled: false
+    elasticsearch:
+      enabled: false
+    redis:
+      enabled: true
+
+logging:
+  level:
+    root: WARN
+    liquibase: INFO
+    com.businessbook.backend: INFO
+    org.springframework.security: WARN
+
+# Kernel YowYob — surcharge pour la production (même réseau Docker yowyob)
+# KERNEL_BASE_URL pointe par défaut sur le nom interne du container kernel.
+# Passer explicitement si le nom DNS interne diffère.
+kernel:
+  base-url: ${KERNEL_BASE_URL:http://kernel-core-kernel-layer-1:8080}
+  client-id: ${KERNEL_CLIENT_ID}
+  api-key: ${KERNEL_API_KEY}
+
+# Application specific configuration
+app:
+  cors:
+    allowed-origins: ${CORS_ORIGINS:https://businessbookr.vercel.app,https://*.vercel.app,https://*.up.railway.app,http://localhost:3000,http://localhost:8080}
+  upload:
+    max-file-size: 10MB
+    allowed-types: image/jpeg,image/png,image/gif,image/webp,application/pdf

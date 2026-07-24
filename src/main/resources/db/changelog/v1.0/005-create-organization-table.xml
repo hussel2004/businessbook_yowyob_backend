@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="005-create-organization-table" author="businessbook">
+        <comment>Create organization table for businesses</comment>
+        
+        <createTable tableName="organization">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="owner_id" type="UUID">
+                <constraints foreignKeyName="fk_organization_owner" references="actor(id)"/>
+            </column>
+            
+            <!-- Identity -->
+            <column name="code" type="VARCHAR(50)">
+                <constraints unique="true"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="slug" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true"/>
+            </column>
+            <column name="tagline" type="VARCHAR(255)"/>
+            <column name="description" type="TEXT"/>
+            
+            <!-- Branding -->
+            <column name="logo_url" type="VARCHAR(500)"/>
+            <column name="logo_thumbnail_url" type="VARCHAR(500)"/>
+            <column name="cover_image_url" type="VARCHAR(500)"/>
+            
+            <!-- Legal -->
+            <column name="legal_form" type="VARCHAR(100)"/>
+            <column name="registration_number" type="VARCHAR(100)"/>
+            <column name="tax_number" type="VARCHAR(100)"/>
+            <column name="year_founded" type="INTEGER"/>
+            
+            <!-- Business info -->
+            <column name="employee_count_range" type="VARCHAR(50)"/>
+            <column name="annual_revenue_range" type="VARCHAR(50)"/>
+            <column name="capital" type="DECIMAL(15,2)"/>
+            <column name="website_url" type="VARCHAR(500)"/>
+            
+            <!-- Languages and payments (deprecated, use junction tables) -->
+            <column name="spoken_languages" type="TEXT"/>
+            <column name="accepted_payment_methods" type="TEXT"/>
+            
+            <!-- Status -->
+            <column name="status" type="VARCHAR(50)" defaultValue="pending"/>
+            <column name="is_verified" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="verified_at" type="TIMESTAMP"/>
+            <column name="verified_by" type="UUID"/>
+            
+            <!-- Premium features -->
+            <column name="is_featured" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="featured_until" type="TIMESTAMP"/>
+            
+            <!-- SEO -->
+            <column name="keywords" type="TEXT"/>
+            
+            <!-- Profile completion -->
+            <column name="profile_completion_pct" type="INTEGER" defaultValueNumeric="0"/>
+            
+            <!-- Audit -->
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="organization" indexName="idx_organization_slug">
+            <column name="slug"/>
+        </createIndex>
+        <createIndex tableName="organization" indexName="idx_organization_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="organization" indexName="idx_organization_owner">
+            <column name="owner_id"/>
+        </createIndex>
+        <createIndex tableName="organization" indexName="idx_organization_verified">
+            <column name="is_verified"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

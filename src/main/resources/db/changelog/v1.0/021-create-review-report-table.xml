@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="021-create-review-report-table" author="businessbook">
+        <comment>Create review_report table for moderation</comment>
+        
+        <createTable tableName="review_report">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="review_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_review_report_review" references="review(id)" deleteCascade="true"/>
+            </column>
+            <column name="reporter_id" type="UUID">
+                <constraints foreignKeyName="fk_review_report_reporter" references="actor(id)"/>
+            </column>
+            <column name="reason" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="pending"/>
+            <column name="reviewed_at" type="TIMESTAMP"/>
+            <column name="reviewed_by" type="UUID"/>
+            <column name="action_taken" type="VARCHAR(100)"/>
+            <column name="moderator_notes" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="review_report" indexName="idx_review_report_review">
+            <column name="review_id"/>
+        </createIndex>
+        <createIndex tableName="review_report" indexName="idx_review_report_status">
+            <column name="status"/>
+        </createIndex>
+        <createIndex tableName="review_report" indexName="idx_review_report_reporter">
+            <column name="reporter_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

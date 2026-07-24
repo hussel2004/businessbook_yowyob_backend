@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="052-create-promotion-use-table" author="businessbook">
+        <createTable tableName="promotion_use">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="promotion_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_promo_use_promo" references="promotion(id)" deleteCascade="true"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints foreignKeyName="fk_promo_use_actor" references="actor(id)"/>
+            </column>
+            <column name="used_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="notes" type="TEXT"/>
+        </createTable>
+
+        <createIndex tableName="promotion_use" indexName="idx_promo_use_promo">
+            <column name="promotion_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

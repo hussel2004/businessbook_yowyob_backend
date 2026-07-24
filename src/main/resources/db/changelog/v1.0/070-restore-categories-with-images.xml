@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="070-restore-categories-with-images-v2" author="businessbook">
+        <comment>Restore business categories with image URLs using raw SQL</comment>
+        
+        <!-- Clear existing categories -->
+        <sql>DELETE FROM business_category;</sql>
+        
+        <!-- Insert categories with images using CDATA -->
+        <sql><![CDATA[
+INSERT INTO business_category (id, code, name, slug, icon, color, image_url, level, display_order, organization_count, is_active, created_at, updated_at)
+VALUES 
+('a1b2c3d4-0001-0000-0000-000000000001'::uuid, 'agriculture', 'Agriculture et Élevage', 'agriculture-elevage', 'sprout', '#7CB342', 'https://images.unsplash.com/photo-1625246333195-58197bd47f3b?auto=format&fit=crop&w=400&q=80', 0, 1, 125, true, NOW(), NOW()),
+('a1b2c3d4-0002-0000-0000-000000000002'::uuid, 'commerce', 'Commerce et Distribution', 'commerce-distribution', 'shopping-bag', '#FB8C00', 'https://images.unsplash.com/photo-1578916171728-5666d5264314?auto=format&fit=crop&w=400&q=80', 0, 2, 342, true, NOW(), NOW()),
+('a1b2c3d4-0003-0000-0000-000000000003'::uuid, 'artisanat', 'Artisanat et Services', 'artisanat-services', 'hammer', '#5D4037', 'https://images.unsplash.com/photo-1621905251189-08b45d6a269e?auto=format&fit=crop&w=400&q=80', 0, 3, 215, true, NOW(), NOW()),
+('a1b2c3d4-0004-0000-0000-000000000004'::uuid, 'finance', 'Finance et Services Pro', 'finance-pro', 'banknote', '#00ACC1', 'https://images.unsplash.com/photo-1554224155-984ce6474fb8?auto=format&fit=crop&w=400&q=80', 0, 4, 98, true, NOW(), NOW()),
+('a1b2c3d4-0005-0000-0000-000000000005'::uuid, 'technology', 'Technologie et Digital', 'technologie-digital', 'laptop', '#3949AB', 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?auto=format&fit=crop&w=400&q=80', 0, 5, 156, true, NOW(), NOW()),
+('a1b2c3d4-0006-0000-0000-000000000006'::uuid, 'industrie', 'Industrie et BTP', 'industrie-btp', 'factory', '#546E7A', 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=400&q=80', 0, 6, 87, true, NOW(), NOW()),
+('a1b2c3d4-0007-0000-0000-000000000007'::uuid, 'transport', 'Transport et Logistique', 'transport-logistique', 'bus', '#E65100', 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=400&q=80', 0, 7, 112, true, NOW(), NOW()),
+('a1b2c3d4-0008-0000-0000-000000000008'::uuid, 'sante', 'Santé et Bien-être', 'sante-bien-etre', 'stethoscope', '#E91E63', 'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=400&q=80', 0, 8, 178, true, NOW(), NOW()),
+('a1b2c3d4-0009-0000-0000-000000000009'::uuid, 'education', 'Éducation et Formation', 'education-formation', 'graduation-cap', '#43A047', 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=400&q=80', 0, 9, 95, true, NOW(), NOW()),
+('a1b2c3d4-0010-0000-0000-000000000010'::uuid, 'tourisme', 'Tourisme et Restauration', 'tourisme-restauration', 'utensils', '#FBC02D', 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=400&q=80', 0, 10, 230, true, NOW(), NOW()),
+('a1b2c3d4-0011-0000-0000-000000000011'::uuid, 'immobilier', 'Immobilier et Services', 'immobilier-services', 'building-2', '#607D8B', 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=400&q=80', 0, 11, 65, true, NOW(), NOW());
+        ]]></sql>
+    </changeSet>
+
+</databaseChangeLog>

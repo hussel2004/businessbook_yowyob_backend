@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="012-create-service-table" author="businessbook">
+        <comment>Create service table for organization services</comment>
+        
+        <createTable tableName="service">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_service_org" references="organization(id)" deleteCascade="true"/>
+            </column>
+            <column name="agency_id" type="UUID">
+                <constraints foreignKeyName="fk_service_agency" references="agency(id)"/>
+            </column>
+            <column name="category_id" type="UUID">
+                <constraints foreignKeyName="fk_service_category" references="business_category(id)"/>
+            </column>
+            
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            
+            <!-- Pricing -->
+            <column name="price_type" type="VARCHAR(50)" defaultValue="fixed"/>
+            <column name="price_min" type="DECIMAL(12,2)"/>
+            <column name="price_max" type="DECIMAL(12,2)"/>
+            <column name="currency" type="VARCHAR(3)" defaultValue="XAF"/>
+            <column name="price_unit" type="VARCHAR(50)"/>
+            
+            <!-- Duration -->
+            <column name="duration_minutes" type="INTEGER"/>
+            
+            <!-- Status -->
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="is_featured" type="BOOLEAN" defaultValueBoolean="false"/>
+            
+            <!-- Image -->
+            <column name="image_url" type="VARCHAR(500)"/>
+            
+            <column name="display_order" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+            <column name="updated_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <createIndex tableName="service" indexName="idx_service_org">
+            <column name="organization_id"/>
+        </createIndex>
+        <createIndex tableName="service" indexName="idx_service_agency">
+            <column name="agency_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

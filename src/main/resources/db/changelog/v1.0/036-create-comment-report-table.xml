@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="036-create-comment-report-table" author="businessbook">
+        <createTable tableName="comment_report">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="comment_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_comment_report_comment" references="comment(id)" deleteCascade="true"/>
+            </column>
+            <column name="reporter_id" type="UUID">
+                <constraints foreignKeyName="fk_comment_report_reporter" references="actor(id)"/>
+            </column>
+            <column name="reason" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="description" type="TEXT"/>
+            <column name="status" type="VARCHAR(50)" defaultValue="pending"/>
+            <column name="reviewed_at" type="TIMESTAMP"/>
+            <column name="reviewed_by" type="UUID"/>
+            <column name="action_taken" type="VARCHAR(100)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+
+        <createIndex tableName="comment_report" indexName="idx_comment_report_comment">
+            <column name="comment_id"/>
+        </createIndex>
+        <createIndex tableName="comment_report" indexName="idx_comment_report_status">
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

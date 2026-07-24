@@ -1,0 +1,23 @@
+# =============================================================================
+# BUSINESSBOOK BACKEND - Pre-built JAR Dockerfile (Fast local build)
+# Usage: ./gradlew bootJar -x test  →  then  docker-compose -f docker-compose.local.yml up
+# =============================================================================
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+
+RUN groupadd -r appgroup && useradd -r -g appgroup appuser
+
+# Copy pre-built JAR from local Gradle output
+COPY build/libs/*.jar app.jar
+
+RUN mkdir -p uploads && chown -R appuser:appgroup /app
+
+USER appuser
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:8080/actuator/health || exit 1
+
+ENTRYPOINT ["java", "-jar", "app.jar"]

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="023-create-notification-preference-table" author="businessbook">
+        <createTable tableName="notification_preference">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="actor_id" type="UUID">
+                <constraints nullable="false" unique="true" foreignKeyName="fk_notif_pref_actor" references="actor(id)" deleteCascade="true"/>
+            </column>
+            <column name="email_enabled" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="push_enabled" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="sms_enabled" type="BOOLEAN" defaultValueBoolean="false"/>
+            <column name="new_review" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="review_response" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="new_inquiry" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="promotion_updates" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="newsletter" type="BOOLEAN" defaultValueBoolean="true"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+    </changeSet>
+
+</databaseChangeLog>

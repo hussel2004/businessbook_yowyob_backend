@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <changeSet id="019-create-review-stats-table" author="businessbook">
+        <comment>Create review_stats table for denormalized statistics</comment>
+        
+        <createTable tableName="review_stats">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="reviewable_type" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reviewable_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="total_reviews" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="average_rating" type="DECIMAL(2,1)"/>
+            <column name="rating_1_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_2_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_3_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_4_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="rating_5_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="last_review_at" type="TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="NOW()"/>
+        </createTable>
+        
+        <addUniqueConstraint tableName="review_stats" columnNames="reviewable_type,reviewable_id" constraintName="uq_review_stats"/>
+
+        <createIndex tableName="review_stats" indexName="idx_review_stats_target">
+            <column name="reviewable_type"/>
+            <column name="reviewable_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
