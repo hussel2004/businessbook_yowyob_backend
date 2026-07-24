@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        AdvertisementEntity (Java) attend is_active/ad_type/description, mais 065-create-advertisement-table.xml
+        (seul changelog "advertisement" reellement inclus dans le master) ne les cree pas.
+        AdvertisementR2dbcRepository.findActiveAdsBySlot/findRandomActiveAd filtrent sur is_active,
+        ce qui cassait toute lecture d'annonces (BadSqlGrammarException: colonne inexistante).
+    -->
+    <changeSet id="v2.0-008-add-advertisement-is-active" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="advertisement" columnName="is_active"/>
+            </not>
+        </preConditions>
+        <comment>Colonne is_active utilisee par les requetes de selection d'annonces actives</comment>
+        <addColumn tableName="advertisement">
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>UPDATE advertisement SET is_active = (status = 'ACTIVE') WHERE status IS NOT NULL</sql>
+    </changeSet>
+
+    <changeSet id="v2.0-008-add-advertisement-ad-type" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="advertisement" columnName="ad_type"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="advertisement">
+            <column name="ad_type" type="VARCHAR(50)" defaultValue="POPUP">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-008-add-advertisement-description" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="advertisement" columnName="description"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="advertisement">
+            <column name="description" type="TEXT"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

@@ -47,7 +47,7 @@ public class ReviewController {
         }
 
         @GetMapping("/organizations/{organizationId}/reviews/manage")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Manage organization reviews", description = "Get reviews for organization owner (includes pending/flagged)")
         public Flux<com.businessbook.backend.adapter.in.web.dto.ReviewResponse> getOwnerReviews(
                         @PathVariable UUID organizationId,
@@ -70,7 +70,7 @@ public class ReviewController {
         }
 
         @PostMapping("/organizations/{organizationId}/reviews")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.CREATED)
         @Operation(summary = "Submit review", description = "Submit a new review for an organization")
         public Mono<com.businessbook.backend.adapter.in.web.dto.ReviewResponse> createReview(
@@ -96,7 +96,7 @@ public class ReviewController {
         }
 
         @PutMapping("/reviews/{id}")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Update review", description = "Update an existing review (author only)")
         public Mono<com.businessbook.backend.adapter.in.web.dto.ReviewResponse> updateReview(
                         @PathVariable UUID id,
@@ -112,7 +112,7 @@ public class ReviewController {
         }
 
         @DeleteMapping("/reviews/{id}")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete review", description = "Delete a review (author only)")
         public Mono<Void> deleteReview(
@@ -124,7 +124,7 @@ public class ReviewController {
         // ==================== VOTING ====================
 
         @PostMapping("/reviews/{id}/vote")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Vote on review", description = "Vote helpful or not helpful on a review")
         public Mono<Void> voteOnReview(
                         @PathVariable UUID id,
@@ -135,7 +135,7 @@ public class ReviewController {
         }
 
         @DeleteMapping("/reviews/{id}/vote")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Remove vote", description = "Remove your vote from a review")
         public Mono<Void> removeVote(
@@ -147,7 +147,7 @@ public class ReviewController {
         // ==================== REPORTING ====================
 
         @PostMapping("/reviews/{id}/report")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.CREATED)
         @Operation(summary = "Report review", description = "Report a review for moderation")
         public Mono<Void> reportReview(
@@ -163,7 +163,7 @@ public class ReviewController {
         // ==================== OWNER RESPONSE ====================
 
         @PostMapping("/reviews/{id}/respond")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.CREATED)
         @Operation(summary = "Respond to review", description = "Organization owner responds to a review")
         public Mono<com.businessbook.backend.adapter.in.web.dto.ReviewResponse.ReviewResponseDetails> respondToReview(
@@ -176,7 +176,7 @@ public class ReviewController {
         }
 
         @PutMapping("/reviews/{id}/respond")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Update response", description = "Update a response to a review")
         public Mono<com.businessbook.backend.adapter.in.web.dto.ReviewResponse.ReviewResponseDetails> updateResponse(
                         @PathVariable UUID id,
@@ -188,7 +188,7 @@ public class ReviewController {
         }
 
         @DeleteMapping("/reviews/{id}/respond")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete response", description = "Delete a response to a review")
         public Mono<Void> deleteResponse(
@@ -209,7 +209,7 @@ public class ReviewController {
         // ==================== QUICK RATINGS ====================
 
         @PostMapping("/organizations/{organizationId}/quick-rate")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Quick rate", description = "Submit a quick rating (1-5 stars only)")
         public Mono<Void> quickRate(
                         @PathVariable UUID organizationId,
@@ -232,7 +232,7 @@ public class ReviewController {
         // ==================== MY REVIEWS ====================
 
         @GetMapping("/reviews/my")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "My reviews", description = "Get all reviews submitted by the current user")
         public Flux<com.businessbook.backend.adapter.in.web.dto.ReviewResponse> getMyReviews(
                         @AuthenticationPrincipal AuthenticatedUser user) {
@@ -241,7 +241,7 @@ public class ReviewController {
         }
 
         @GetMapping("/organizations/{organizationId}/reviews/check")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Check if reviewed", description = "Check if current user has already reviewed an organization")
         public Mono<Boolean> hasUserReviewedOrganization(
                         @PathVariable UUID organizationId,

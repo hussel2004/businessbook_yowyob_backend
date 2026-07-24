@@ -34,7 +34,7 @@ public class ServiceController {
         }
 
         @PostMapping("/organizations/{organizationId}/services")
-        @PreAuthorize("hasRole('USER')") // Further checked by service ownership
+        @PreAuthorize("isAuthenticated()") // Further checked by service ownership
         @ResponseStatus(HttpStatus.CREATED)
         @Operation(summary = "Create service", description = "Add a new service to an organization")
         public Mono<ServiceResponse> createService(
@@ -58,7 +58,7 @@ public class ServiceController {
         }
 
         @PutMapping("/services/{id}")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Update service")
         public Mono<ServiceResponse> updateService(
                         @PathVariable UUID id,
@@ -73,7 +73,7 @@ public class ServiceController {
         }
 
         @DeleteMapping("/services/{id}")
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete service")
         public Mono<Void> deleteService(@PathVariable UUID id) {

@@ -167,4 +167,7 @@
     <!-- Images de catégories converties en .png (problème d'affichage des jpg progressifs en déploiement) -->
     <include file="db/changelog/v2.0/007-update-category-images-to-png.xml"/>
 
+    <!-- Colonnes advertisement manquantes (is_active/ad_type/description) attendues par AdvertisementEntity -->
+    <include file="db/changelog/v2.0/008-add-missing-advertisement-columns.xml"/>
+
 </databaseChangeLog>

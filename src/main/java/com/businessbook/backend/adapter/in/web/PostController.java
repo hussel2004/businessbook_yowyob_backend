@@ -32,7 +32,7 @@ public class PostController {
 
         @PostMapping("/organizations/{organizationId}/posts")
         @ResponseStatus(HttpStatus.CREATED)
-        @PreAuthorize("hasRole('USER')")
+        @PreAuthorize("isAuthenticated()")
         @Operation(summary = "Create a new post")
         public Mono<PostResponse> createPost(
                         @PathVariable UUID organizationId,

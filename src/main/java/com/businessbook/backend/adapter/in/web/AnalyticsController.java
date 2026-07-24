@@ -84,7 +84,7 @@ public class AnalyticsController {
     }
 
     @GetMapping("/organizations/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get organization analytics", description = "Owner dashboard data")
     public Mono<AnalyticsSummaryResponse> getOrganizationAnalytics(
             @PathVariable UUID id,
@@ -113,7 +113,7 @@ public class AnalyticsController {
     }
 
     @GetMapping("/organizations/{id}/daily")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get daily analytics", description = "Daily breakdown of analytics")
     public Flux<AnalyticsDailyResponse> getDailyAnalytics(
             @PathVariable UUID id,

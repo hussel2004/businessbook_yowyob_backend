@@ -32,7 +32,7 @@ public class OrganizationMemberController {
     }
 
     @PostMapping("/invite")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Invite member")
     public Mono<OrganizationMemberResponse> inviteMember(
@@ -48,7 +48,7 @@ public class OrganizationMemberController {
     }
 
     @PutMapping("/{memberId}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Update member role")
     public Mono<OrganizationMemberResponse> updateMember(
             @PathVariable UUID organizationId,
@@ -64,7 +64,7 @@ public class OrganizationMemberController {
     }
 
     @DeleteMapping("/{memberId}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Remove member")
     public Mono<Void> removeMember(

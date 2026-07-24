@@ -35,7 +35,7 @@ public class ContactController {
     }
 
     @PostMapping("/organizations/{organizationId}/addresses")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add address to organization")
     public Mono<AddressResponse> createOrganizationAddress(
@@ -57,7 +57,7 @@ public class ContactController {
     }
 
     @PutMapping("/addresses/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     public Mono<AddressResponse> updateAddress(
             @PathVariable UUID id,
             @RequestBody UpdateAddressRequest request) {
@@ -71,7 +71,7 @@ public class ContactController {
     }
 
     @DeleteMapping("/addresses/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteAddress(@PathVariable UUID id) {
         return addressUseCase.deleteAddress(id);
@@ -87,7 +87,7 @@ public class ContactController {
     }
 
     @PostMapping("/organizations/{organizationId}/contacts")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add contact to organization")
     public Mono<ContactInfoResponse> createOrganizationContact(
@@ -102,7 +102,7 @@ public class ContactController {
     }
 
     @PutMapping("/contacts/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     public Mono<ContactInfoResponse> updateContact(
             @PathVariable UUID id,
             @RequestBody UpdateContactInfoRequest request) {
@@ -114,7 +114,7 @@ public class ContactController {
     }
 
     @DeleteMapping("/contacts/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public Mono<Void> deleteContact(@PathVariable UUID id) {
         return contactInfoUseCase.deleteContact(id);
