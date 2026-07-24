@@ -99,7 +99,10 @@
     </changeSet>
 
     <changeSet id="v2.0-002-add-kernel-user-id-subscription" author="businessbook">
-        <comment>Ajouter kernel_user_id à la table subscription</comment>
+        <preConditions onFail="MARK_RAN">
+            <tableExists tableName="subscription"/>
+        </preConditions>
+        <comment>Ajouter kernel_user_id à la table subscription (si elle existe — aucun changelog ne la crée actuellement)</comment>
         <addColumn tableName="subscription">
             <column name="kernel_user_id" type="UUID">
                 <constraints nullable="true"/>
