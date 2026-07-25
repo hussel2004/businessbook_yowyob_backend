@@ -71,14 +71,17 @@ public class AdvertisementController {
      */
     @PostMapping("/organizations/{orgId}/ads")
     public Mono<AdResponse> createAd(@PathVariable UUID orgId, @RequestBody CreateAdRequest request) {
-        // TODO: Verify organization has BUSINESS_BOOSTER subscription
+        // TODO(payment-api): vérifier le paiement de la campagne quand l'API de paiement sera branchée
+        String adType = request.adType() != null ? request.adType() : "POPUP";
         AdvertisementEntity entity = AdvertisementEntity.builder()
                 .organizationId(orgId)
                 .title(request.title())
                 .description(request.description())
                 .imageUrl(request.imageUrl())
                 .targetUrl(request.targetUrl())
-                .adType(request.adType() != null ? request.adType() : "POPUP")
+                .adType(adType)
+                // Le rendu public interroge par slot (findActiveAdsBySlot) — on aligne slot sur l'emplacement choisi
+                .slot(adType)
                 .startDate(request.startDate() != null ? request.startDate() : Instant.now())
                 .endDate(request.endDate())
                 .isActive(true)
