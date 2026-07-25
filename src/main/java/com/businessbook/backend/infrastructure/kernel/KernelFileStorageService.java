@@ -40,6 +40,24 @@ public class KernelFileStorageService {
                         ? filePart.headers().getContentType()
                         : MediaType.APPLICATION_OCTET_STREAM);
 
+        return doUpload(builder, documentType);
+    }
+
+    /**
+     * Variante envoyant un fichier déjà présent sur disque. Utilisée quand une copie locale est
+     * écrite d'abord (cache de lecture) : le contenu d'un {@link FilePart} ne pouvant être consommé
+     * qu'une seule fois, l'upload kernel repart du fichier local.
+     */
+    public Mono<UUID> uploadFile(java.nio.file.Path path, String filename, MediaType contentType, String documentType) {
+        org.springframework.http.client.MultipartBodyBuilder builder = new org.springframework.http.client.MultipartBodyBuilder();
+        builder.part("file", new org.springframework.core.io.FileSystemResource(path))
+                .filename(filename)
+                .contentType(contentType != null ? contentType : MediaType.APPLICATION_OCTET_STREAM);
+
+        return doUpload(builder, documentType);
+    }
+
+    private Mono<UUID> doUpload(org.springframework.http.client.MultipartBodyBuilder builder, String documentType) {
         return userJwt().flatMap(jwt -> kernelClient.post()
                 .uri(uriBuilder -> uriBuilder.path("/api/files")
                         .queryParam("documentType", documentType)
@@ -86,6 +104,14 @@ public class KernelFileStorageService {
                         request = request.header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt);
                     }
                     return request.exchangeToMono(response -> {
+                        if (!response.statusCode().is2xxSuccessful()) {
+                            return response.bodyToMono(String.class)
+                                    .defaultIfEmpty("")
+                                    .doOnNext(body -> log.warn("Kernel file read failed for {} -> {} : {}",
+                                            fileId, response.statusCode(), body))
+                                    .map(body -> ResponseEntity.status(response.statusCode())
+                                            .body(Flux.<DataBuffer>empty()));
+                        }
                         HttpHeaders headers = new HttpHeaders();
                         MediaType contentType = response.headers().contentType().orElse(MediaType.APPLICATION_OCTET_STREAM);
                         headers.setContentType(contentType);
