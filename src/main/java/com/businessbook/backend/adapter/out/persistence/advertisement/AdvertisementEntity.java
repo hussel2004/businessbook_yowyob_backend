@@ -51,6 +51,14 @@ public class AdvertisementEntity {
     private Long impressions;
     private Long clicks;
 
+    /** Ordre d'encaissement kernel associé à la campagne */
+    @Column("payment_order_id")
+    private UUID paymentOrderId;
+
+    /** PENDING / SUCCESS / FAILED / CANCELLED — la campagne n'est diffusée qu'une fois payée */
+    @Column("payment_status")
+    private String paymentStatus;
+
     @Column("created_at")
     private Instant createdAt;
 

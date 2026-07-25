@@ -169,5 +169,6 @@
 
     <!-- Colonnes advertisement manquantes (is_active/ad_type/description) attendues par AdvertisementEntity -->
     <include file="db/changelog/v2.0/008-add-missing-advertisement-columns.xml"/>
+    <include file="db/changelog/v2.0/009-create-boost-subscription.xml"/>
 
 </databaseChangeLog>
