@@ -2,17 +2,19 @@ package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.infrastructure.kernel.KernelFileStorageService;
 import com.businessbook.backend.infrastructure.storage.FileUploadService;
+import com.businessbook.backend.infrastructure.storage.LocalFileCacheService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.web.bind.annotation.*;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,16 +29,31 @@ public class FileUploadController {
 
     private final FileUploadService fileUploadService;
     private final KernelFileStorageService kernelFileStorageService;
+    private final LocalFileCacheService localFileCache;
 
     /**
-     * Proxy de lecture pour les fichiers stockés via kernel-core (MinIO).
-     * Public — kernel-core exige X-Client-Id/X-Api-Key que le navigateur ne peut pas fournir.
-     * GET /api/uploads/kernel/{fileId}
+     * Lecture d'un fichier stocké via kernel-core (MinIO).
+     *
+     * <p>Sert d'abord la copie locale écrite à l'upload. C'est la seule voie qui fonctionne pour un
+     * aperçu : le kernel impose un JWT utilisateur sur toute lecture de fichier, or une balise
+     * {@code <img>} n'envoie pas d'en-tête Authorization — l'appel direct au kernel repartait donc
+     * en 403. On ne retombe sur le kernel que si la copie locale est absente (fichier antérieur au
+     * cache, ou volume réinitialisé) — dans ce cas la lecture ne réussira que si un JWT est présent.
+     *
+     * <p>GET /api/uploads/kernel/{fileId}
      */
     @GetMapping("/kernel/{fileId}")
-    @Operation(summary = "Get kernel-stored file", description = "Proxy read access to a file stored via kernel-core")
-    public Mono<ResponseEntity<Flux<DataBuffer>>> getKernelFile(@PathVariable UUID fileId) {
-        return kernelFileStorageService.fetchFileContent(fileId);
+    @Operation(summary = "Get kernel-stored file", description = "Read a file stored via kernel-core (local cache first)")
+    public Mono<ResponseEntity<Object>> getKernelFile(@PathVariable UUID fileId) {
+        return localFileCache.find(fileId)
+                .map(resource -> Mono.just(ResponseEntity.ok()
+                        .contentType(MediaTypeFactory.getMediaType(resource).orElse(MediaType.APPLICATION_OCTET_STREAM))
+                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic())
+                        .body((Object) resource)))
+                .orElseGet(() -> kernelFileStorageService.fetchFileContent(fileId)
+                        .map(response -> ResponseEntity.status(response.getStatusCode())
+                                .headers(response.getHeaders())
+                                .body((Object) response.getBody())));
     }
 
     /**

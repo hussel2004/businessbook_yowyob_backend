@@ -31,6 +31,7 @@ import java.util.UUID;
 public class FileUploadService {
 
     private final KernelFileStorageService kernelFileStorageService;
+    private final LocalFileCacheService localFileCache;
 
     @Value("${app.upload.path:./uploads}")
     private String uploadPath;
@@ -74,9 +75,19 @@ public class FileUploadService {
             return uploadToCloudinary(filePart, subDirectory, newFilename);
         }
 
-        // Fallback: kernel-core file storage (MinIO en interne)
-        return kernelFileStorageService.uploadFile(filePart, subDirectory)
-                .map(fileId -> "/api/uploads/kernel/" + fileId)
+        // Fallback: kernel-core file storage (MinIO en interne).
+        // On écrit d'abord une copie locale, puis on envoie CE fichier au kernel : le contenu d'un
+        // FilePart ne se consomme qu'une fois, et la copie sert ensuite d'aperçu (le kernel refuse
+        // toute lecture sans JWT, que les balises <img> n'envoient jamais).
+        return localFileCache.writeTemp(filePart, newFilename)
+                .flatMap(tempPath -> kernelFileStorageService
+                        .uploadFile(tempPath, originalFilename, filePart.headers().getContentType(), subDirectory)
+                        .flatMap(fileId -> localFileCache.promote(tempPath, fileId, extension)
+                                .thenReturn("/api/uploads/kernel/" + fileId))
+                        .onErrorResume(e -> {
+                            localFileCache.deleteQuietly(tempPath);
+                            return Mono.error(e);
+                        }))
                 .doOnSuccess(url -> log.info("File stored via kernel-core: {}", url))
                 .doOnError(e -> log.error("Failed to store file via kernel-core: {}", originalFilename, e));
     }

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Abonnement Boost (mise en avant d'une organisation dans les resultats de recherche)
+        et suivi du paiement des publicites.
+
+        Le paiement lui-meme vit dans le kernel (payment-core) : on ne stocke ici que la
+        reference de l'ordre d'encaissement et l'etat qui en decoule cote metier.
+    -->
+    <changeSet id="v2.0-009-create-boost-subscription" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="boost_subscription"/>
+            </not>
+        </preConditions>
+        <comment>Abonnements Boost par organisation</comment>
+        <createTable tableName="boost_subscription">
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <!-- MONTHLY / QUARTERLY / YEARLY -->
+            <column name="billing_cycle" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount_paid" type="NUMERIC(12,2)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(10)" defaultValue="XAF">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Ordre d'encaissement cote kernel (payment-core) -->
+            <column name="payment_order_id" type="UUID"/>
+            <!-- PENDING / ACTIVE / EXPIRED / FAILED / CANCELLED -->
+            <column name="status" type="VARCHAR(20)" defaultValue="PENDING">
+                <constraints nullable="false"/>
+            </column>
+            <column name="started_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="expires_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="v2.0-009-index-boost-subscription-org" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <indexExists indexName="idx_boost_subscription_org"/>
+            </not>
+        </preConditions>
+        <comment>Lecture de l'abonnement courant d'une organisation</comment>
+        <createIndex tableName="boost_subscription" indexName="idx_boost_subscription_org">
+            <column name="organization_id"/>
+            <column name="status"/>
+        </createIndex>
+    </changeSet>
+
+    <!--
+        Publicites : une campagne n'est diffusee qu'une fois payee. On garde la reference de
+        l'ordre d'encaissement et son etat, is_active restant le drapeau de diffusion.
+    -->
+    <changeSet id="v2.0-009-add-advertisement-payment-order" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="advertisement"/>
+                <not>
+                    <columnExists tableName="advertisement" columnName="payment_order_id"/>
+                </not>
+            </and>
+        </preConditions>
+        <comment>Reference de l'encaissement kernel associe a la campagne</comment>
+        <addColumn tableName="advertisement">
+            <column name="payment_order_id" type="UUID"/>
+        </addColumn>
+    </changeSet>
+
+    <changeSet id="v2.0-009-add-advertisement-payment-status" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <and>
+                <tableExists tableName="advertisement"/>
+                <not>
+                    <columnExists tableName="advertisement" columnName="payment_status"/>
+                </not>
+            </and>
+        </preConditions>
+        <comment>Etat du paiement de la campagne (PENDING / SUCCESS / FAILED / CANCELLED)</comment>
+        <addColumn tableName="advertisement">
+            <column name="payment_status" type="VARCHAR(20)"/>
+        </addColumn>
+        <!-- Les campagnes anterieures au paiement restent diffusees : on les marque acquittees -->
+        <sql>UPDATE advertisement SET payment_status = 'SUCCESS' WHERE payment_status IS NULL</sql>
+    </changeSet>
+
+</databaseChangeLog>

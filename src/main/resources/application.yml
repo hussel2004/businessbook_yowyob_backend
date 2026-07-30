@@ -92,8 +92,13 @@ app:
     max-login-attempts: 5
     lockout-duration-minutes: 30
   upload:
-    path: ./uploads
+    path: ${UPLOAD_PATH:./uploads}
     base-url: /uploads
+  payment:
+    # Webhook appelé par le kernel à la confirmation d'un encaissement. Doit être une URL
+    # publique en HTTPS : le kernel rejette les adresses privées (protection anti-SSRF).
+    # Laissé vide en local — la confirmation se fait alors par relecture du statut.
+    callback-url: ${PAYMENT_CALLBACK_URL:}
   email:
     from-address: ${MAIL_FROM:noreply@businessbook.com}
     from-name: BusinessBook

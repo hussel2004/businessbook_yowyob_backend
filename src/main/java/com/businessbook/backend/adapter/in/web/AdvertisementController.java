@@ -2,14 +2,21 @@ package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.out.persistence.advertisement.AdvertisementEntity;
 import com.businessbook.backend.adapter.out.persistence.advertisement.AdvertisementR2dbcRepository;
+import com.businessbook.backend.application.billing.AdCampaignService;
 import com.businessbook.backend.domain.advertisement.model.AdType;
+import com.businessbook.backend.domain.billing.BillingCatalog;
+import com.businessbook.backend.infrastructure.kernel.KernelPaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -20,6 +27,7 @@ import java.util.UUID;
 public class AdvertisementController {
 
     private final AdvertisementR2dbcRepository advertisementRepository;
+    private final AdCampaignService adCampaignService;
 
     /**
      * Get a random active advertisement for visitors (public endpoint)
@@ -71,14 +79,17 @@ public class AdvertisementController {
      */
     @PostMapping("/organizations/{orgId}/ads")
     public Mono<AdResponse> createAd(@PathVariable UUID orgId, @RequestBody CreateAdRequest request) {
-        // TODO: Verify organization has BUSINESS_BOOSTER subscription
+        // TODO(payment-api): vérifier le paiement de la campagne quand l'API de paiement sera branchée
+        String adType = request.adType() != null ? request.adType() : "POPUP";
         AdvertisementEntity entity = AdvertisementEntity.builder()
                 .organizationId(orgId)
                 .title(request.title())
                 .description(request.description())
                 .imageUrl(request.imageUrl())
                 .targetUrl(request.targetUrl())
-                .adType(request.adType() != null ? request.adType() : "POPUP")
+                .adType(adType)
+                // Le rendu public interroge par slot (findActiveAdsBySlot) — on aligne slot sur l'emplacement choisi
+                .slot(adType)
                 .startDate(request.startDate() != null ? request.startDate() : Instant.now())
                 .endDate(request.endDate())
                 .isActive(true)
@@ -89,6 +100,63 @@ public class AdvertisementController {
 
         return advertisementRepository.save(entity)
                 .map(this::toResponse);
+    }
+
+    /**
+     * Lance une campagne payante : calcule le montant côté serveur, initie l'encaissement et crée
+     * la campagne en attente. Elle ne sera diffusée qu'une fois le paiement confirmé.
+     * POST /api/organizations/{orgId}/ads/checkout
+     */
+    @PostMapping("/organizations/{orgId}/ads/checkout")
+    @PreAuthorize("isAuthenticated()")
+    public Mono<ResponseEntity<AdCheckoutResponse>> checkoutAd(
+            @PathVariable UUID orgId,
+            @RequestBody AdCheckoutRequest request) {
+
+        BillingCatalog.AdPlacement placement = BillingCatalog.AdPlacement.from(request.placement())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Emplacement inconnu : " + request.placement()));
+
+        KernelPaymentService.Method method;
+        try {
+            method = request.method() == null || request.method().isBlank()
+                    ? KernelPaymentService.Method.MOBILE_MONEY
+                    : KernelPaymentService.Method.valueOf(request.method().trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Moyen de paiement inconnu : " + request.method());
+        }
+
+        var draft = new AdCampaignService.CampaignDraft(
+                request.title(), request.description(), request.imageUrl(), request.targetUrl());
+
+        return adCampaignService
+                .checkout(orgId, draft, placement, request.days(), method, request.payerReference())
+                .map(result -> ResponseEntity.status(HttpStatus.CREATED).body(new AdCheckoutResponse(
+                        result.advertisement().getId(),
+                        result.advertisement().getPaymentOrderId(),
+                        result.redirectUrl(),
+                        result.paymentStatus().name(),
+                        result.quote().totalPrice(),
+                        BillingCatalog.CURRENCY)))
+                // Durée hors catalogue : erreur du client, pas du serveur
+                .onErrorMap(IllegalArgumentException.class,
+                        e -> new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage()));
+    }
+
+    /**
+     * Confirme le paiement d'une campagne au retour du fournisseur et lance sa diffusion.
+     * POST /api/organizations/{orgId}/ads/confirm/{paymentOrderId}
+     */
+    @PostMapping("/organizations/{orgId}/ads/confirm/{paymentOrderId}")
+    @PreAuthorize("isAuthenticated()")
+    public Mono<ResponseEntity<AdResponse>> confirmAd(
+            @PathVariable UUID orgId,
+            @PathVariable UUID paymentOrderId) {
+        return adCampaignService.confirm(orgId, paymentOrderId)
+                .map(this::toResponse)
+                .map(ResponseEntity::ok)
+                .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 
     /**
@@ -149,6 +217,27 @@ public class AdvertisementController {
                 entity.getIsActive(),
                 entity.getImpressions(),
                 entity.getClicks());
+    }
+
+    /** Achat d'une campagne : le client choisit un emplacement et une durée, jamais un prix. */
+    public record AdCheckoutRequest(
+            String title,
+            String description,
+            String imageUrl,
+            String targetUrl,
+            String placement,
+            int days,
+            String method,
+            String payerReference) {
+    }
+
+    public record AdCheckoutResponse(
+            UUID advertisementId,
+            UUID paymentOrderId,
+            String redirectUrl,
+            String status,
+            BigDecimal amount,
+            String currency) {
     }
 
     public record CreateAdRequest(
