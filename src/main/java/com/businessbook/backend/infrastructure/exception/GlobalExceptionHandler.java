@@ -1,12 +1,15 @@
 package com.businessbook.backend.infrastructure.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -92,6 +95,64 @@ public class GlobalExceptionHandler {
                 .path(exchange.getRequest().getPath().value())
                 .build();
         return new ResponseEntity<>(apiError, ex.getStatusCode());
+    }
+
+    @ExceptionHandler(WebClientResponseException.class)
+    public ResponseEntity<ApiError> handleWebClientResponseException(WebClientResponseException ex,
+            ServerWebExchange exchange) {
+        log.warn("Upstream (kernel) call failed {} on {}: {}", ex.getStatusCode(),
+                exchange.getRequest().getPath().value(), ex.getResponseBodyAsString());
+        ApiError apiError = ApiError.builder()
+                .timestamp(Instant.now())
+                .status(ex.getStatusCode().value())
+                .error("UPSTREAM_ERROR")
+                .message(ex.getResponseBodyAsString() != null && !ex.getResponseBodyAsString().isBlank()
+                        ? ex.getResponseBodyAsString()
+                        : ex.getMessage())
+                .path(exchange.getRequest().getPath().value())
+                .build();
+        return new ResponseEntity<>(apiError, ex.getStatusCode());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDeniedException(AccessDeniedException ex, ServerWebExchange exchange) {
+        log.warn("Access denied on {}: {}", exchange.getRequest().getPath().value(), ex.getMessage());
+        ApiError apiError = ApiError.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.FORBIDDEN.value())
+                .error("ACCESS_DENIED")
+                .message("You do not have permission to perform this action")
+                .path(exchange.getRequest().getPath().value())
+                .build();
+        return new ResponseEntity<>(apiError, HttpStatus.FORBIDDEN);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataIntegrityViolationException(DataIntegrityViolationException ex,
+            ServerWebExchange exchange) {
+        log.warn("Data integrity violation on {}: {}", exchange.getRequest().getPath().value(), ex.getMessage());
+        ApiError apiError = ApiError.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error("DATA_INTEGRITY_VIOLATION")
+                .message("Invalid reference or constraint violation: " + ex.getMostSpecificCause().getMessage())
+                .path(exchange.getRequest().getPath().value())
+                .build();
+        return new ResponseEntity<>(apiError, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ApiError> handleIllegalArgumentException(IllegalArgumentException ex,
+            ServerWebExchange exchange) {
+        log.warn("Invalid request on {}: {}", exchange.getRequest().getPath().value(), ex.getMessage());
+        ApiError apiError = ApiError.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.BAD_REQUEST.value())
+                .error("BAD_REQUEST")
+                .message(ex.getMessage())
+                .path(exchange.getRequest().getPath().value())
+                .build();
+        return new ResponseEntity<>(apiError, HttpStatus.BAD_REQUEST);
     }
 
     @ExceptionHandler(Exception.class)
