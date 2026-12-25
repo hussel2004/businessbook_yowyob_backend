@@ -113,6 +113,7 @@ public class OrganizationAccessFilter implements WebFilter {
             // Écritures sur l'entreprise : interdites par défaut
             regle(ECRITURE, "/api/organizations/{id}/members/**", Cible.ORGANISATION, Droit.GERER_EQUIPE),
             regle(ECRITURE, "/api/organizations/{id}/activity/activate", Cible.ORGANISATION, Droit.PROPRIETAIRE),
+            regle(Set.of(DELETE), "/api/organizations/{id}/activity", Cible.ORGANISATION, Droit.PROPRIETAIRE),
             regle(Set.of(DELETE), "/api/organizations/{id}", Cible.ORGANISATION, Droit.PROPRIETAIRE),
             regle(ECRITURE, "/api/organizations/{id}/**", Cible.ORGANISATION),
 
@@ -129,7 +130,9 @@ public class OrganizationAccessFilter implements WebFilter {
             regle(ECRITURE, "/api/suggestions/{id}/**", Cible.SUGGESTION),
             regle(TOUT, "/api/verification/{id}", Cible.DOCUMENT),
             regle(ECRITURE, "/api/reviews/{id}/respond", Cible.AVIS),
+            // Le client agit sur sa propre demande, l'entreprise sur celles qu'elle a reçues
             regle(Set.of(POST), "/api/orders/{id}/cancel", Cible.LIBRE),
+            regle(Set.of(POST), "/api/orders/{id}/accept-quote", Cible.LIBRE),
             regle(ECRITURE, "/api/orders/{id}/**", Cible.COMMANDE, Droit.TRAITER));
 
     private final OrganizationAccess access;

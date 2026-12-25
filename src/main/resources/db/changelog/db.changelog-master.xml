@@ -174,4 +174,7 @@
     <!-- Suspension, adresse et unicité des profils ; statut de campagne facultatif (jamais rempli par le code) -->
     <include file="db/changelog/v2.0/010-directory-foundations.xml"/>
 
+    <!-- Pont avec Business Core : activité ouverte par le commerçant, commandes, réservations et devis -->
+    <include file="db/changelog/v2.0/011-activity-orders.xml"/>
+
 </databaseChangeLog>

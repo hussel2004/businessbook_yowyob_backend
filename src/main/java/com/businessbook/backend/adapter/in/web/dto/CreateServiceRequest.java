@@ -15,5 +15,6 @@ public record CreateServiceRequest(
         String priceUnit,
         Integer durationMinutes,
         String imageUrl,
-        Boolean isActive) {
+        Boolean isActive,
+        String orderMode) {
 }

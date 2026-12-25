@@ -3,6 +3,7 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.*;
 import com.businessbook.backend.adapter.in.web.support.OrganizationPresenter;
 import com.businessbook.backend.adapter.in.web.support.WebLinks;
+import com.businessbook.backend.application.activity.ActivityService;
 import com.businessbook.backend.application.team.TeamQueries;
 import com.businessbook.backend.domain.category.service.CategoryService;
 import com.businessbook.backend.domain.contact.model.Address;
@@ -11,10 +12,12 @@ import com.businessbook.backend.domain.organization.model.Agency;
 import com.businessbook.backend.domain.organization.model.OpeningHours;
 import com.businessbook.backend.domain.organization.model.Organization;
 import com.businessbook.backend.domain.organization.service.OrganizationService;
+import com.businessbook.backend.infrastructure.engine.EngineUnavailable;
 import com.businessbook.backend.infrastructure.exception.ForbiddenException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import com.businessbook.backend.infrastructure.security.CurrentActor;
 import com.businessbook.backend.infrastructure.security.OrganizationAccess;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess.Droit;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -44,6 +47,7 @@ public class OrganizationController {
         private final CategoryService categoryService;
         private final CurrentActor currentActor;
         private final TeamQueries teamQueries;
+        private final ActivityService activityService;
 
         // ==================== Organization CRUD ====================
 
@@ -200,11 +204,14 @@ public class OrganizationController {
          */
         @DeleteMapping("/{id}")
         @ResponseStatus(HttpStatus.NO_CONTENT)
-        @Operation(summary = "Delete organization", description = "Soft delete an organization")
+        @Operation(summary = "Delete organization", description = "Soft delete an organization. Refused while customers are waiting.")
         public Mono<Void> deleteOrganization(
                         @PathVariable UUID id) {
 
-                return currentActor.require()
+                return organizationAccess.exiger(id, Droit.PROPRIETAIRE)
+                                // Ses commandes en ligne s'arrêtent avec elle, même si le moteur ne répond pas
+                                .then(activityService.close(id).onErrorResume(EngineUnavailable.class, e -> Mono.empty()))
+                                .then(currentActor.require())
                                 .flatMap(actor -> organizationService.deleteOrganization(id, actor.getId()))
                                 .then(categoryService.syncCategoryCounts());
         }

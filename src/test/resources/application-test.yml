@@ -46,6 +46,10 @@ spring:
 kernel:
   base-url: http://localhost:1
 
+# Moteur simulé par FauxMoteur ; les tests déclenchent la reprise à la main
+engine:
+  reconcile-delay: PT24H
+
 app:
   # Les tests envoient des centaines de requêtes depuis la même adresse
   rate-limit:

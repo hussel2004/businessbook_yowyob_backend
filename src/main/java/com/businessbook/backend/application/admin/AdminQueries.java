@@ -30,7 +30,7 @@ public class AdminQueries {
     public record Stats(long totalUsers, long businessOwners, long newUsersThisMonth, long suspendedUsers,
                         long totalOrganizations, long verifiedOrganizations, long suspendedOrganizations,
                         long newOrgsThisMonth, long pendingVerifications, long pendingReports, long totalReviews,
-                        long activePromotions) {
+                        long activePromotions, long activeActivities, long ordersThisMonth) {
     }
 
     public Mono<Stats> stats() {
@@ -47,11 +47,16 @@ public class AdminQueries {
                           (SELECT COUNT(*) FROM verification_document WHERE status = 'pending') AS pending_verifications,
                           (SELECT COUNT(*) FROM review_report WHERE status = 'pending') AS pending_reports,
                           (SELECT COUNT(*) FROM review WHERE status = 'published' AND deleted_at IS NULL) AS total_reviews,
-                          (SELECT COUNT(*) FROM promotion WHERE status = 'active' AND start_date <= NOW() AND end_date >= NOW()) AS active_promotions""")
+                          (SELECT COUNT(*) FROM promotion WHERE status = 'active' AND start_date <= NOW() AND end_date >= NOW()) AS active_promotions,
+                          (SELECT COUNT(*) FROM business_activation b JOIN organization o ON o.id = b.organization_id AND o.deleted_at IS NULL
+                           WHERE NOT b.is_paused) AS active_activities,
+                          (SELECT COUNT(*) FROM customer_order WHERE engine_trace_id IS NOT NULL
+                           AND created_at >= DATE_TRUNC('month', NOW())) AS orders_month""")
                 .map(r -> new Stats(nombre(r, "total_users"), nombre(r, "business_owners"), nombre(r, "new_users"),
                         nombre(r, "suspended_users"), nombre(r, "total_orgs"), nombre(r, "verified_orgs"),
                         nombre(r, "suspended_orgs"), nombre(r, "new_orgs"), nombre(r, "pending_verifications"),
-                        nombre(r, "pending_reports"), nombre(r, "total_reviews"), nombre(r, "active_promotions")))
+                        nombre(r, "pending_reports"), nombre(r, "total_reviews"), nombre(r, "active_promotions"),
+                        nombre(r, "active_activities"), nombre(r, "orders_month")))
                 .one();
     }
 

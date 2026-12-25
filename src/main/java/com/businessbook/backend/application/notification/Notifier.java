@@ -25,7 +25,7 @@ public class Notifier {
             SELECT o.slug, a.id AS actor_id FROM organization o
             JOIN actor a ON a.id = o.owner_id OR a.id IN (
                 SELECT m.actor_id FROM organization_member m
-                WHERE m.organization_id = o.id AND m.status = 'active' AND m.can_edit)
+                WHERE m.organization_id = o.id AND m.status = 'active' AND (m.can_edit OR :tous))
             WHERE o.id = :id""";
 
     private final NotificationUseCase notifications;
@@ -41,7 +41,16 @@ public class Notifier {
      * @param page page de gestion à ouvrir, relative à l'espace de l'entreprise (« /reviews »)
      */
     public Mono<Void> entreprise(UUID organizationId, String page, Message message) {
-        return databaseClient.sql(EQUIPE).bind("id", organizationId)
+        return prevenir(organizationId, false, page, message);
+    }
+
+    /** Prévient toute l'équipe, employés compris : ce sont souvent eux qui préparent les commandes. */
+    public Mono<Void> equipe(UUID organizationId, String page, Message message) {
+        return prevenir(organizationId, true, page, message);
+    }
+
+    private Mono<Void> prevenir(UUID organizationId, boolean tous, String page, Message message) {
+        return databaseClient.sql(EQUIPE).bind("id", organizationId).bind("tous", tous)
                 .map((row, meta) -> envoyer(row.get("actor_id", UUID.class),
                         "/organizations/" + row.get("slug", String.class) + page, message))
                 .all()

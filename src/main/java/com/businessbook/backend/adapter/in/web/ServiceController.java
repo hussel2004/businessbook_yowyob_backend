@@ -3,6 +3,7 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.CreateServiceRequest;
 import com.businessbook.backend.adapter.in.web.dto.ServiceResponse;
 import com.businessbook.backend.adapter.in.web.dto.UpdateServiceRequest;
+import com.businessbook.backend.application.activity.CatalogSync;
 import com.businessbook.backend.domain.service.model.Service;
 import com.businessbook.backend.domain.service.port.in.ServiceUseCase;
 import com.businessbook.backend.infrastructure.security.OrganizationAccess;
@@ -25,6 +26,7 @@ public class ServiceController {
 
         private final ServiceUseCase serviceUseCase;
         private final OrganizationAccess organizationAccess;
+        private final CatalogSync catalog;
 
         // --- Organization Services ---
 
@@ -48,8 +50,10 @@ public class ServiceController {
                 var command = new ServiceUseCase.CreateServiceCommand(
                                 request.agencyId(), request.categoryId(), request.name(), request.description(),
                                 request.priceType(), request.priceMin(), request.priceMax(), request.currency(),
-                                request.priceUnit(), request.durationMinutes(), request.imageUrl(), request.isActive());
+                                request.priceUnit(), request.durationMinutes(), request.imageUrl(), request.isActive(),
+                                request.orderMode());
                 return serviceUseCase.createService(organizationId, command)
+                                .flatMap(service -> catalog.changed(organizationId).thenReturn(service))
                                 .map(this::toResponse);
         }
 
@@ -72,8 +76,9 @@ public class ServiceController {
                                 request.agencyId(), request.categoryId(), request.name(), request.description(),
                                 request.priceType(), request.priceMin(), request.priceMax(), request.currency(),
                                 request.priceUnit(), request.durationMinutes(), request.isActive(),
-                                request.isFeatured(), request.imageUrl(), request.displayOrder());
+                                request.isFeatured(), request.imageUrl(), request.displayOrder(), request.orderMode());
                 return serviceUseCase.updateService(id, command)
+                                .flatMap(service -> catalog.changed(service.getOrganizationId()).thenReturn(service))
                                 .map(this::toResponse);
         }
 
@@ -82,7 +87,9 @@ public class ServiceController {
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete service")
         public Mono<Void> deleteService(@PathVariable UUID id) {
-                return serviceUseCase.deleteService(id);
+                return serviceUseCase.getServiceById(id)
+                                .flatMap(service -> serviceUseCase.deleteService(id)
+                                                .then(catalog.removed(service.getOrganizationId(), id)));
         }
 
         // --- Helper ---
@@ -105,6 +112,7 @@ public class ServiceController {
                                 service.getIsActive(),
                                 service.getIsFeatured(),
                                 service.getImageUrl(),
-                                service.getDisplayOrder());
+                                service.getDisplayOrder(),
+                                service.getOrderMode());
         }
 }

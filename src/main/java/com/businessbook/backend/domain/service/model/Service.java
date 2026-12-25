@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -37,6 +38,9 @@ public class Service {
     // Duration
     private Integer durationMinutes;
 
+    /** Façon d'obtenir le service : ORDER, BOOKING, QUOTE ou NONE ; vide, elle suit le modèle de l'activité. */
+    private String orderMode;
+
     // Status
     private Boolean isActive;
     private Boolean isFeatured;
@@ -50,6 +54,23 @@ public class Service {
     // Audit
     private Instant createdAt;
     private Instant updatedAt;
+
+    /**
+     * Prix sans ambiguïté en francs CFA, zéro si c'est gratuit : le seul qu'on puisse commander directement.
+     * Vide pour une fourchette, un « à partir de », un devis ou une autre devise.
+     */
+    public Optional<BigDecimal> unitPrice() {
+        if (currency != null && !"XAF".equals(currency)) {
+            return Optional.empty();
+        }
+        if ("free".equals(priceType)) {
+            return Optional.of(BigDecimal.ZERO);
+        }
+        boolean fixed = priceType == null || "fixed".equals(priceType);
+        boolean single = priceMin != null && priceMin.signum() >= 0
+                && (priceMax == null || priceMax.compareTo(priceMin) == 0);
+        return fixed && single ? Optional.of(priceMin) : Optional.empty();
+    }
 
     /**
      * Get a display-friendly price string.

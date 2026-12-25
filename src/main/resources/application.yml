@@ -86,8 +86,18 @@ kernel:
   api-key: ${KERNEL_API_KEY:}
   jwks-uri: ${KERNEL_JWKS_URI:${KERNEL_BASE_URL:http://kernel-core-kernel-layer-1:8080}/.well-known/jwks.json}
 
+# Business Core, le moteur des commandes, réservations et devis. Sans clé, l'activité en ligne est désactivée.
+engine:
+  base-url: ${ENGINE_BASE_URL:http://localhost:8081}
+  # Même valeur que BC_PLATFORM_KEY côté Business Core
+  platform-key: ${ENGINE_PLATFORM_KEY:}
+  # Reprise des demandes restées sans réponse du moteur
+  reconcile-delay: ${ENGINE_RECONCILE_DELAY:PT1M}
+
 # Application-specific settings
 app:
+  # Fuseau des rendez-vous, le même que BC_PLATFORM_ZONE côté Business Core
+  time-zone: ${APP_TIME_ZONE:Africa/Douala}
   # Requêtes permises par minute et par adresse IP
   rate-limit:
     api: ${RATE_LIMIT_API:600}

@@ -20,5 +20,6 @@ public record ServiceResponse(
                 Boolean isActive,
                 Boolean isFeatured,
                 String imageUrl,
-                Integer displayOrder) {
+                Integer displayOrder,
+                String orderMode) {
 }

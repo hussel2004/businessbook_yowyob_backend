@@ -12,6 +12,8 @@ import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -26,7 +28,8 @@ import static org.mockito.Mockito.when;
 
 /**
  * Application complète sur une vraie base PostgreSQL ({@code businessbook_test}). Seule la vérification
- * de signature du jeton est remplacée : les tests n'ont pas de kernel.
+ * de signature du jeton est remplacée : les tests n'ont pas de kernel. Le moteur Business Core est simulé par
+ * {@link FauxMoteur}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureWebTestClient(timeout = "PT60S")
@@ -34,6 +37,13 @@ import static org.mockito.Mockito.when;
 public abstract class IntegrationTest {
 
     protected static final String ADMIN = "ROLE_BUSINESSBOOK_PLATFORM_ADMIN";
+    protected static final FauxMoteur moteur = FauxMoteur.INSTANCE;
+
+    @DynamicPropertySource
+    static void adresseDuMoteur(DynamicPropertyRegistry registre) {
+        registre.add("engine.base-url", moteur::adresse);
+        registre.add("engine.platform-key", () -> FauxMoteur.CLE);
+    }
 
     @MockBean
     private ReactiveJwtDecoder kernelJwtDecoder;
@@ -127,6 +137,41 @@ public abstract class IntegrationTest {
                 "name", "Agence de " + ville, "agencyType", "office", "isHeadquarters", true,
                 "address", Map.of("streetLine1", "Rue du test", "city", ville,
                         "latitude", latitude, "longitude", longitude))).attendre(201);
+    }
+
+    /** Entreprise connue du kernel, dont l'activité en ligne est ouverte. */
+    protected UUID activite(Compte proprietaire, String nom, String modele) {
+        UUID entreprise = entreprise(proprietaire, nom);
+        rattacherAuKernel(entreprise);
+        post(proprietaire, "/api/organizations/" + entreprise + "/activity/activate", Map.of("template", modele)).attendre(200);
+        return entreprise;
+    }
+
+    /** Ce que fait normalement la synchronisation avec le kernel, absent des tests. */
+    protected UUID rattacherAuKernel(UUID entreprise) {
+        UUID organisation = UUID.randomUUID();
+        db.sql("UPDATE organization SET kernel_org_id = :kernel WHERE id = :id")
+                .bind("kernel", organisation).bind("id", entreprise).then().block();
+        return organisation;
+    }
+
+    protected FauxMoteur.Application application(UUID entreprise) {
+        return moteur.application(db.sql("SELECT kernel_org_id FROM organization WHERE id = :id").bind("id", entreprise)
+                .map(r -> r.get("kernel_org_id", UUID.class)).one().block());
+    }
+
+    protected UUID service(Compte proprietaire, UUID entreprise, Map<String, Object> service) {
+        return post(proprietaire, "/api/organizations/" + entreprise + "/services", service).attendre(201).id();
+    }
+
+    /** Fait entrer un compte dans l'équipe, invitation et acceptation comprises. */
+    protected void embaucher(Compte proprietaire, UUID entreprise, Compte employe, String role) {
+        String adresse = "employe-" + employe.id() + "@exemple.cm";
+        db.sql("UPDATE actor SET email = :adresse WHERE id = :id")
+                .bind("adresse", adresse).bind("id", acteur(employe)).then().block();
+        UUID invitation = post(proprietaire, "/api/organizations/" + entreprise + "/members/invite",
+                Map.of("email", adresse, "role", role)).attendre(201).id();
+        post(employe, "/api/invitations/" + invitation + "/accept", null).attendre(204);
     }
 
     protected Compte administrateur() {

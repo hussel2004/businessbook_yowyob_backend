@@ -62,11 +62,13 @@ public interface ServiceUseCase {
                         String priceUnit,
                         Integer durationMinutes,
                         String imageUrl,
-                        Boolean isActive) {
+                        Boolean isActive,
+                        String orderMode) {
         }
 
         /**
-         * Command for updating a service.
+         * Command for updating a service. Null leaves a field unchanged; a duration of 0 or the order mode
+         * "AUTO" clears it.
          */
         record UpdateServiceCommand(
                         UUID agencyId,
@@ -82,6 +84,7 @@ public interface ServiceUseCase {
                         Boolean isActive,
                         Boolean isFeatured,
                         String imageUrl,
-                        Integer displayOrder) {
+                        Integer displayOrder,
+                        String orderMode) {
         }
 }

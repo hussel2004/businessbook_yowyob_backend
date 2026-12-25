@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Espace (tenant kernel) du proprietaire. Il permet de demander a Business Core les applications
+        publiques d'une entreprise, meme si elle ne prend pas de commandes ici.
+    -->
+    <changeSet id="v2.0-011-organization-tenant" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="organization" columnName="kernel_tenant_id"/>
+            </not>
+        </preConditions>
+        <comment>Espace kernel du proprietaire de l'entreprise</comment>
+        <addColumn tableName="organization">
+            <column name="kernel_tenant_id" type="UUID"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- L'activite d'une entreprise tourne dans Business Core ; ceci en est le lien et ce que le public doit savoir. -->
+    <changeSet id="v2.0-011-business-activation" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="business_activation"/>
+            </not>
+        </preConditions>
+        <comment>Lien entre une entreprise et son application Business Core</comment>
+        <createTable tableName="business_activation">
+            <column name="organization_id" type="UUID">
+                <constraints primaryKey="true" nullable="false"
+                             foreignKeyName="fk_activation_organization" references="organization(id)"/>
+            </column>
+            <column name="engine_app_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="engine_tenant_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template" type="VARCHAR(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="template_name" type="VARCHAR(100)"/>
+            <!-- Operations du modele separees par des virgules, celle par defaut d'abord -->
+            <column name="operations" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Jours ou l'on peut reserver : 1 = lundi ... 7 = dimanche, separes par des virgules -->
+            <column name="open_days" type="VARCHAR(20)"/>
+            <!-- Reserver sans choisir un service : une table de restaurant -->
+            <column name="open_booking" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_paused" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <!-- Vrai tant que les services n'ont pas tous ete envoyes au moteur -->
+            <column name="catalog_pending" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="activated_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="v2.0-011-service-order-mode" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="service" columnName="order_mode"/>
+            </not>
+        </preConditions>
+        <comment>Facon d'obtenir le service : ORDER, BOOKING, QUOTE ou NONE ; vide = choisi selon le modele et le prix</comment>
+        <addColumn tableName="service">
+            <column name="order_mode" type="VARCHAR(16)"/>
+        </addColumn>
+    </changeSet>
+
+    <!-- Commandes, reservations et demandes de devis passees par les clients. -->
+    <changeSet id="v2.0-011-customer-order" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="customer_order"/>
+            </not>
+        </preConditions>
+        <comment>Commandes, reservations et devis</comment>
+        <createTable tableName="customer_order">
+            <!-- Choisi par le navigateur : c'est aussi la cle d'idempotence envoyee au moteur -->
+            <column name="id" type="UUID">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="reference" type="VARCHAR(12)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="organization_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_order_organization" references="organization(id)"/>
+            </column>
+            <column name="customer_id" type="UUID">
+                <constraints nullable="false" foreignKeyName="fk_order_customer" references="actor(id)"/>
+            </column>
+            <column name="kind" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="agency_id" type="UUID"/>
+            <!-- Le nom et le prix sont recopies : la commande garde un sens si le service change ou disparait -->
+            <column name="service_id" type="UUID"/>
+            <column name="service_name" type="VARCHAR(255)"/>
+            <column name="duration_minutes" type="INTEGER"/>
+            <column name="quantity" type="INTEGER" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="unit_price" type="DECIMAL(14,2)"/>
+            <column name="amount_before_discount" type="DECIMAL(14,2)"/>
+            <column name="discount_percent" type="DECIMAL(5,2)"/>
+            <column name="amount" type="DECIMAL(14,2)"/>
+            <column name="currency" type="VARCHAR(3)" defaultValue="XAF"/>
+            <column name="slot_start" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="slot_end" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="customer_name" type="VARCHAR(200)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_phone" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="note" type="TEXT"/>
+            <!-- Dernier mot de l'entreprise : motif d'un refus, reponse a un devis -->
+            <column name="business_message" type="TEXT"/>
+            <column name="cancelled_by" type="VARCHAR(16)"/>
+            <column name="engine_trace_id" type="UUID"/>
+            <column name="engine_reservation_id" type="UUID"/>
+            <!-- Ce que les regles ont decide, une phrase par ligne -->
+            <column name="engine_notes" type="TEXT"/>
+            <column name="kernel_transaction_id" type="UUID"/>
+            <!-- Le moteur tient peut-etre un creneau a rendre -->
+            <column name="slot_release_pending" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMP WITH TIME ZONE" defaultValueComputed="NOW()">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="customer_order" baseColumnNames="service_id"
+                                 constraintName="fk_order_service"
+                                 referencedTableName="service" referencedColumnNames="id" onDelete="SET NULL"/>
+        <sql>
+            CREATE INDEX idx_order_organization ON customer_order (organization_id, created_at DESC);
+            CREATE INDEX idx_order_customer ON customer_order (customer_id, created_at DESC);
+            CREATE INDEX idx_order_to_reconcile ON customer_order (created_at) WHERE status = 'PROCESSING' OR slot_release_pending;
+        </sql>
+    </changeSet>
+</databaseChangeLog>

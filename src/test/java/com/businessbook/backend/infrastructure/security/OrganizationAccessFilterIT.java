@@ -34,6 +34,7 @@ class OrganizationAccessFilterIT extends IntegrationTest {
             "POST /api/organizations",
             "POST /api/organizations/{}/reviews", "POST /api/organizations/{}/quick-rate",
             "POST /api/organizations/{}/inquiries", "POST /api/organizations/{}/suggestions",
+            "POST /api/organizations/{}/orders", "POST /api/orders/{}/cancel", "POST /api/orders/{}/accept-quote",
             "POST /api/posts/{}/like", "DELETE /api/posts/{}/like", "POST /api/promotions/{}/redeem",
             "PUT /api/reviews/{}", "DELETE /api/reviews/{}", "POST /api/reviews/{}/vote", "DELETE /api/reviews/{}/vote",
             "POST /api/reviews/{}/report",

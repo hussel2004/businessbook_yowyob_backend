@@ -62,6 +62,9 @@ public class ServiceEntity implements Persistable<UUID> {
     @Column("duration_minutes")
     private Integer durationMinutes;
 
+    @Column("order_mode")
+    private String orderMode;
+
     // Status
     @Column("is_active")
     private Boolean isActive;

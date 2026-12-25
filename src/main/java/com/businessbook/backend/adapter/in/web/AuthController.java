@@ -3,6 +3,7 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.CurrentUserResponse;
 import com.businessbook.backend.adapter.in.web.dto.RegisterRequest;
 import com.businessbook.backend.adapter.in.web.dto.kernel.*;
+import com.businessbook.backend.application.activity.ActivityRepository;
 import com.businessbook.backend.application.admin.ModerationService;
 import com.businessbook.backend.domain.actor.port.in.ActorUseCase;
 import com.businessbook.backend.domain.organization.port.in.CreateOrganizationUseCase;
@@ -25,6 +26,7 @@ public class AuthController {
     private final ActorUseCase actorUseCase;
     private final CreateOrganizationUseCase organizationUseCase;
     private final ModerationService moderation;
+    private final ActivityRepository activities;
 
     /**
      * Étape 0 (optionnelle) — vérifie si le compte existe.
@@ -72,6 +74,7 @@ public class AuthController {
                 // Rattrape les entreprises qui n'ont pas pu être synchronisées avec le kernel
                 .flatMap(actor -> organizationUseCase.syncPendingOrganizations(actor.getId())
                         .then(organizationUseCase.importFromKernel(actor.getId()))
+                        .then(activities.rememberTenant(actor.getId(), user.getTenantId()))
                         .then(moderation.suspension(actor.getId())
                                 .map(motif -> CurrentUserResponse.of(user, actor, motif))
                                 .defaultIfEmpty(CurrentUserResponse.of(user, actor, null))));

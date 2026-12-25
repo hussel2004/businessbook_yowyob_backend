@@ -3,6 +3,7 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.*;
 import com.businessbook.backend.adapter.in.web.support.ReviewPresenter;
 import com.businessbook.backend.application.notification.Notifier;
+import com.businessbook.backend.application.order.OrderRepository;
 import com.businessbook.backend.domain.notification.model.Notification;
 import com.businessbook.backend.domain.organization.port.in.GetOrganizationUseCase;
 import com.businessbook.backend.domain.review.model.RatingSummary;
@@ -36,6 +37,7 @@ public class ReviewController {
         private final CurrentActor currentActor;
         private final ReviewPresenter presenter;
         private final Notifier notifier;
+        private final OrderRepository orders;
 
         // ==================== REVIEWS ====================
 
@@ -78,15 +80,16 @@ public class ReviewController {
                         @PathVariable UUID organizationId,
                         @RequestBody CreateReviewRequest request) {
                 return currentActor.requireId()
-                                .flatMap(actorId -> reviewUseCase.createReview(actorId, new ReviewUseCase.CreateReviewCommand(
+                                // « Client vérifié » se constate dans les commandes terminées, il ne se déclare pas
+                                .flatMap(actorId -> orders.served(organizationId, actorId).flatMap(servi ->
+                                                reviewUseCase.createReview(actorId, new ReviewUseCase.CreateReviewCommand(
                                                 "organization",
                                                 organizationId,
                                                 request.rating(),
                                                 request.title(),
                                                 request.content(),
-                                                // « Client vérifié » se constate côté serveur, il ne se déclare pas
-                                                false,
-                                                request.visitDate())))
+                                                servi,
+                                                request.visitDate()))))
                                 .flatMap(review -> notifier.entreprise(organizationId, "/reviews", new Notifier.Message(
                                                 Notification.TYPE_REVIEW_RECEIVED,
                                                 "Nouvel avis : " + review.getRating() + "/5",

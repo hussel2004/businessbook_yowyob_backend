@@ -38,7 +38,7 @@ class ServiceServiceTest {
 
             ServiceUseCase.CreateServiceCommand command = new ServiceUseCase.CreateServiceCommand(
                     null, UUID.randomUUID(), "Test Service", "Desc", "fixed", java.math.BigDecimal.valueOf(100.0), null,
-                    "CAD", "hour", 60, null, true);
+                    "CAD", "hour", 60, null, true, null);
 
             StepVerifier.create(serviceService.createService(UUID.randomUUID(), command))
                     .expectNextMatches(s -> s.getDisplayOrder() == 5 &&
