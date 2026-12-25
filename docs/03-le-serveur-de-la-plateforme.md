@@ -66,6 +66,6 @@ Aucune migration existante n'a été modifiée. La prochaine porte le numéro 01
 
 ```
 ./gradlew test                          # 119 tests, base businessbook_test sur le port 5433
-node outils/essais/annuaire.js          # 58 vérifications en vrai, application lancée
+node outils/essais/annuaire.js          # 60 vérifications en vrai, application lancée
 node outils/essais/plateforme.js        # 86 vérifications, avec Business Core
 ```
