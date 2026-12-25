@@ -14,6 +14,7 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -66,7 +67,8 @@ public class AnalyticsController {
             case "whatsapp" -> AnalyticsEvent.EVENT_CLICK_WHATSAPP;
             case "email" -> AnalyticsEvent.EVENT_CLICK_EMAIL;
             case "directions" -> AnalyticsEvent.EVENT_CLICK_DIRECTIONS;
-            default -> "click_" + type;
+            case "share" -> AnalyticsEvent.EVENT_SHARE;
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Type d'action inconnu : " + type);
         };
 
         var command = new AnalyticsUseCase.TrackEventCommand(

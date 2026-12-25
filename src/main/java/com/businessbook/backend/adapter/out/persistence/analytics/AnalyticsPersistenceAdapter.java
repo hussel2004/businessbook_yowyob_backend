@@ -4,13 +4,18 @@ import com.businessbook.backend.domain.analytics.model.AnalyticsDaily;
 import com.businessbook.backend.domain.analytics.model.AnalyticsEvent;
 import com.businessbook.backend.domain.analytics.port.out.AnalyticsRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
@@ -20,11 +25,66 @@ public class AnalyticsPersistenceAdapter implements AnalyticsRepository {
     private final AnalyticsDailyR2dbcRepository dailyRepository;
     private final AnalyticsEventMapper eventMapper;
     private final AnalyticsDailyMapper dailyMapper;
+    private final DatabaseClient databaseClient;
+
+    /** Colonne de {@code analytics_daily} alimentée par chaque type d'événement. */
+    private static final Map<String, String> COMPTEURS = Map.of(
+            AnalyticsEvent.EVENT_CLICK_PHONE, "clicks_phone",
+            AnalyticsEvent.EVENT_CLICK_WEBSITE, "clicks_website",
+            AnalyticsEvent.EVENT_CLICK_WHATSAPP, "clicks_whatsapp",
+            AnalyticsEvent.EVENT_CLICK_EMAIL, "clicks_email",
+            AnalyticsEvent.EVENT_CLICK_DIRECTIONS, "clicks_directions",
+            AnalyticsEvent.EVENT_FAVORITE, "favorites_added",
+            AnalyticsEvent.EVENT_SHARE, "shares");
 
     @Override
     public Mono<AnalyticsEvent> save(AnalyticsEvent event) {
         return eventRepository.save(eventMapper.toEntity(event))
+                .flatMap(saved -> compter(saved).thenReturn(saved))
                 .map(eventMapper::toDomain);
+    }
+
+    private Mono<Void> compter(AnalyticsEventEntity event) {
+        if (AnalyticsEvent.EVENT_VIEW.equals(event.getEventType())) {
+            return compterVue(event);
+        }
+        String colonne = COMPTEURS.get(event.getEventType());
+        return colonne == null ? Mono.empty() : databaseClient.sql("""
+                        INSERT INTO analytics_daily (target_type, target_id, date, %1$s) VALUES (:type, :cible, CURRENT_DATE, 1)
+                        ON CONFLICT (target_type, target_id, date)
+                        DO UPDATE SET %1$s = COALESCE(analytics_daily.%1$s, 0) + 1""".formatted(colonne))
+                .bind("type", event.getTargetType()).bind("cible", event.getTargetId())
+                .then();
+    }
+
+    /** Un même visiteur (session, à défaut adresse IP) ne compte qu'une fois par jour dans les vues uniques. */
+    private Mono<Void> compterVue(AnalyticsEventEntity event) {
+        String visiteur = Stream.of(event.getSessionId(), event.getIpAddress())
+                .filter(Objects::nonNull).findFirst().orElse("");
+        return databaseClient.sql("""
+                        INSERT INTO analytics_daily (target_type, target_id, date, views, unique_views)
+                        SELECT :type, :cible, CURRENT_DATE, 1, CASE WHEN EXISTS (
+                            SELECT 1 FROM analytics WHERE target_type = :type AND target_id = :cible AND event_type = 'view'
+                              AND created_at >= CURRENT_DATE AND id <> :evenement
+                              AND COALESCE(session_id, ip_address, '') = :visiteur) THEN 0 ELSE 1 END
+                        ON CONFLICT (target_type, target_id, date) DO UPDATE SET
+                            views = COALESCE(analytics_daily.views, 0) + 1,
+                            unique_views = COALESCE(analytics_daily.unique_views, 0) + EXCLUDED.unique_views""")
+                .bind("type", event.getTargetType()).bind("cible", event.getTargetId())
+                .bind("evenement", event.getId()).bind("visiteur", visiteur)
+                .then();
+    }
+
+    @Override
+    public Mono<Void> countSearchAppearances(Collection<UUID> organizationIds) {
+        // Lignes toujours prises dans le même ordre : deux recherches simultanées ne peuvent pas se bloquer.
+        return databaseClient.sql("""
+                        INSERT INTO analytics_daily (target_type, target_id, date, search_appearances)
+                        SELECT 'organization', id, CURRENT_DATE, 1 FROM organization WHERE id IN (:ids) ORDER BY id
+                        ON CONFLICT (target_type, target_id, date)
+                        DO UPDATE SET search_appearances = COALESCE(analytics_daily.search_appearances, 0) + 1""")
+                .bind("ids", organizationIds)
+                .then();
     }
 
     @Override
@@ -64,51 +124,6 @@ public class AnalyticsPersistenceAdapter implements AnalyticsRepository {
     public Flux<AnalyticsDaily> findDailyByTargetTypeAndTargetIdBetweenDates(
             String targetType, UUID targetId, LocalDate startDate, LocalDate endDate) {
         return dailyRepository.findByTargetTypeAndTargetIdAndDateBetween(targetType, targetId, startDate, endDate)
-                .map(dailyMapper::toDomain);
-    }
-
-    @Override
-    public Mono<AnalyticsDaily> saveDaily(AnalyticsDaily daily) {
-        return dailyRepository.save(dailyMapper.toEntity(daily))
-                .map(dailyMapper::toDomain);
-    }
-
-    @Override
-    public Mono<AnalyticsDaily> upsertDaily(AnalyticsDaily daily) {
-        return dailyRepository.findByTargetTypeAndTargetIdAndDate(
-                daily.getTargetType(), daily.getTargetId(), daily.getDate())
-                .flatMap(existing -> {
-                    existing.setViews((existing.getViews() != null ? existing.getViews() : 0) +
-                            (daily.getViews() != null ? daily.getViews() : 0));
-                    existing.setUniqueViews((existing.getUniqueViews() != null ? existing.getUniqueViews() : 0) +
-                            (daily.getUniqueViews() != null ? daily.getUniqueViews() : 0));
-                    existing.setClicksPhone((existing.getClicksPhone() != null ? existing.getClicksPhone() : 0) +
-                            (daily.getClicksPhone() != null ? daily.getClicksPhone() : 0));
-                    existing.setClicksWebsite((existing.getClicksWebsite() != null ? existing.getClicksWebsite() : 0) +
-                            (daily.getClicksWebsite() != null ? daily.getClicksWebsite() : 0));
-                    existing.setClicksWhatsapp(
-                            (existing.getClicksWhatsapp() != null ? existing.getClicksWhatsapp() : 0) +
-                                    (daily.getClicksWhatsapp() != null ? daily.getClicksWhatsapp() : 0));
-                    existing.setClicksEmail((existing.getClicksEmail() != null ? existing.getClicksEmail() : 0) +
-                            (daily.getClicksEmail() != null ? daily.getClicksEmail() : 0));
-                    existing.setClicksDirections(
-                            (existing.getClicksDirections() != null ? existing.getClicksDirections() : 0) +
-                                    (daily.getClicksDirections() != null ? daily.getClicksDirections() : 0));
-                    existing.setSearchAppearances(
-                            (existing.getSearchAppearances() != null ? existing.getSearchAppearances() : 0) +
-                                    (daily.getSearchAppearances() != null ? daily.getSearchAppearances() : 0));
-                    existing.setFavoritesAdded(
-                            (existing.getFavoritesAdded() != null ? existing.getFavoritesAdded() : 0) +
-                                    (daily.getFavoritesAdded() != null ? daily.getFavoritesAdded() : 0));
-                    existing.setShares((existing.getShares() != null ? existing.getShares() : 0) +
-                            (daily.getShares() != null ? daily.getShares() : 0));
-                    return dailyRepository.save(existing);
-                })
-                .switchIfEmpty(Mono.defer(() -> {
-                    AnalyticsDailyEntity entity = dailyMapper.toEntity(daily);
-                    entity.setId(UUID.randomUUID());
-                    return dailyRepository.save(entity);
-                }))
                 .map(dailyMapper::toDomain);
     }
 }

@@ -48,8 +48,8 @@ public class FavoriteService implements FavoriteUseCase {
     }
 
     @Override
-    public Mono<Void> removeFavorite(UUID id) {
-        return favoriteRepository.deleteById(id);
+    public Mono<Void> removeFavorite(UUID actorId, UUID id) {
+        return favoriteRepository.deleteByIdAndActorId(id, actorId);
     }
 
     @Override

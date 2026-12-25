@@ -15,6 +15,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -26,9 +28,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
-
-import org.mockito.junit.jupiter.MockitoSettings;
-import org.mockito.quality.Strictness;
 
 @ExtendWith(MockitoExtension.class)
 @DisplayName("ReviewService Tests")
@@ -153,14 +152,14 @@ class ReviewServiceTest {
                 void delete_success() {
                         when(reviewRepository.findById(reviewId)).thenReturn(Mono.just(testReview));
                         when(reviewRepository.save(any(Review.class))).thenReturn(Mono.just(testReview));
-                        when(reviewStatsRepository.upsert(anyString(), any(UUID.class), any(Short.class), eq(false)))
+                        when(reviewStatsRepository.refresh(anyString(), any(UUID.class)))
                                         .thenReturn(Mono.empty());
 
                         StepVerifier.create(reviewService.deleteReview(reviewId, authorId))
                                         .verifyComplete();
 
                         verify(reviewRepository).save(any(Review.class));
-                        verify(reviewStatsRepository).upsert(anyString(), any(UUID.class), any(Short.class), eq(false));
+                        verify(reviewStatsRepository).refresh(anyString(), any(UUID.class));
                 }
 
                 @Test

@@ -26,6 +26,11 @@ public interface ReviewUseCase {
      */
     Mono<Review> getReviewById(UUID reviewId);
 
+    /** Tous les avis non supprimés, y compris signalés : vue de gestion. {@code status} null = tous. */
+    Flux<Review> getReviewsForOwner(UUID organizationId, String status, int page, int size);
+
+    Mono<Long> countReviewsForOwner(UUID organizationId, String status);
+
     /**
      * Submit a new review for an organization.
      */

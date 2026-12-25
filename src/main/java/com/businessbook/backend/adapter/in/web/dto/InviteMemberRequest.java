@@ -1,9 +1,10 @@
 package com.businessbook.backend.adapter.in.web.dto;
 
-import java.util.UUID;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
 
+/** @param role ADMIN, MANAGER ou STAFF */
 public record InviteMemberRequest(
-                String email,
-                String role,
-                UUID agencyId) {
+        @NotBlank @Email String email,
+        @NotBlank String role) {
 }

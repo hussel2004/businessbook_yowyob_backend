@@ -48,7 +48,13 @@ public class Notification {
     public static final String TYPE_VERIFICATION_APPROVED = "verification_approved";
     public static final String TYPE_VERIFICATION_REJECTED = "verification_rejected";
     public static final String TYPE_MEMBER_INVITED = "member_invited";
+    public static final String TYPE_MEMBER_JOINED = "member_joined";
     public static final String TYPE_POST_PUBLISHED = "post_published";
+    public static final String TYPE_SUGGESTION_RECEIVED = "suggestion_received";
+    public static final String TYPE_ORGANIZATION_STATUS = "organization_status";
+    public static final String TYPE_REVIEW_MODERATED = "review_moderated";
+    public static final String TYPE_ORDER_RECEIVED = "order_received";
+    public static final String TYPE_ORDER_STATUS = "order_status";
 
     public static final String CHANNEL_IN_APP = "in_app";
     public static final String CHANNEL_EMAIL = "email";

@@ -171,4 +171,7 @@
     <include file="db/changelog/v2.0/008-add-missing-advertisement-columns.xml"/>
     <include file="db/changelog/v2.0/009-create-boost-subscription.xml"/>
 
+    <!-- Suspension, adresse et unicité des profils ; statut de campagne facultatif (jamais rempli par le code) -->
+    <include file="db/changelog/v2.0/010-directory-foundations.xml"/>
+
 </databaseChangeLog>

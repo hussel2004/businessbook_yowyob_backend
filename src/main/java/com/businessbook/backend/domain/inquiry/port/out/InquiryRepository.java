@@ -21,5 +21,7 @@ public interface InquiryRepository {
 
     Mono<Long> countByOrganizationId(UUID organizationId, String status);
 
+    Flux<Inquiry> findBySenderId(UUID senderId, int offset, int limit);
+
     Mono<Void> deleteById(UUID id);
 }

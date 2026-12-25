@@ -9,7 +9,8 @@ import java.util.UUID;
 public interface FavoriteRepository {
     Mono<Favorite> save(Favorite favorite);
 
-    Mono<Void> deleteById(UUID id);
+    /** Sans effet si le favori appartient à quelqu'un d'autre. */
+    Mono<Void> deleteByIdAndActorId(UUID id, UUID actorId);
 
     Flux<Favorite> findByActorId(UUID actorId, String favoritableType, int offset, int limit);
 

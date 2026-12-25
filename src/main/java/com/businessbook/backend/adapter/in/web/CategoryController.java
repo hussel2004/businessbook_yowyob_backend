@@ -2,12 +2,11 @@ package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.in.web.dto.CategoryResponse;
 import com.businessbook.backend.adapter.in.web.dto.OrganizationResponse;
+import com.businessbook.backend.adapter.in.web.support.OrganizationPresenter;
 import com.businessbook.backend.domain.category.model.BusinessCategory;
 import com.businessbook.backend.domain.category.port.in.CategoryUseCase;
 import com.businessbook.backend.domain.category.port.out.OrganizationCategoryRepository;
-import com.businessbook.backend.domain.organization.model.Organization;
 import com.businessbook.backend.domain.organization.port.out.OrganizationRepository;
-
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +26,7 @@ public class CategoryController {
     private final CategoryUseCase categoryUseCase;
     private final OrganizationCategoryRepository organizationCategoryRepository;
     private final OrganizationRepository organizationRepository;
+    private final OrganizationPresenter presenter;
 
     @GetMapping
     @Operation(summary = "List all categories", description = "Get a flat list or tree of business categories")
@@ -64,9 +64,9 @@ public class CategoryController {
                     if (orgIds.isEmpty()) {
                         return Flux.empty();
                     }
-                    return organizationRepository.findByIds(orgIds);
-                })
-                .map(this::toOrganizationResponse);
+                    return presenter.present(organizationRepository.findByIds(orgIds)
+                            .filter(org -> org.getDeletedAt() == null && !"suspended".equals(org.getStatus())));
+                });
     }
 
     // --- Helpers ---
@@ -97,42 +97,5 @@ public class CategoryController {
                 category.getOrganizationCount(),
                 category.hasChildren(),
                 children);
-    }
-
-    private OrganizationResponse toOrganizationResponse(Organization org) {
-        return new OrganizationResponse(
-                org.getId(),
-                org.getOwnerId(),
-                org.getCode(),
-                org.getLongName(),
-                org.getShortName(),
-                org.getSlug(),
-                org.getTagline(),
-                org.getDescription(),
-                org.getLogoUrl(),
-                org.getLogoThumbnailUrl(),
-                org.getCoverImageUrl(),
-                org.getLegalForm(),
-                org.getRegistrationNumber(),
-                org.getTaxNumber(),
-                org.getYearFounded(),
-                org.getEmployeeCountRange(),
-                org.getAnnualRevenueRange(),
-                org.getCapital(),
-                org.getWebsiteUrl(),
-                org.getSpokenLanguages(),
-                org.getAcceptedPaymentMethods(),
-                org.getStatus(),
-                org.getIsVerified(),
-                org.getVerifiedAt(),
-                org.getIsFeatured(),
-                org.getFeaturedUntil(),
-                org.getKeywords(),
-                org.getCategoryIds() != null && !org.getCategoryIds().isEmpty() ? org.getCategoryIds().get(0) : null,
-                org.getProfileCompletionPct(),
-                org.getCreatedAt(),
-                org.getUpdatedAt(),
-                null // contacts
-        );
     }
 }

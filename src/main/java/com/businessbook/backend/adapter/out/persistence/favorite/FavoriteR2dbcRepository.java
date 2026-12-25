@@ -37,4 +37,6 @@ public interface FavoriteR2dbcRepository extends R2dbcRepository<FavoriteEntity,
             "AND favoritable_id = :favoritableId")
     Mono<Void> deleteByActorIdAndFavoritableTypeAndFavoritableId(
             UUID actorId, String favoritableType, UUID favoritableId);
+
+    Mono<Void> deleteByIdAndActorId(UUID id, UUID actorId);
 }

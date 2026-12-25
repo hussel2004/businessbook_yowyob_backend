@@ -16,6 +16,9 @@ public interface CategoryUseCase {
      */
     Flux<BusinessCategory> getAllCategories();
 
+    /** Every category, inactive ones included. */
+    Flux<BusinessCategory> getAllCategoriesForAdmin();
+
     /**
      * Get all root categories (top-level).
      */

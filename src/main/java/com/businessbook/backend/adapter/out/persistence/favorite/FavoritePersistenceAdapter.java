@@ -28,8 +28,8 @@ public class FavoritePersistenceAdapter implements FavoriteRepository {
     }
 
     @Override
-    public Mono<Void> deleteById(UUID id) {
-        return repository.deleteById(id);
+    public Mono<Void> deleteByIdAndActorId(UUID id, UUID actorId) {
+        return repository.deleteByIdAndActorId(id, actorId);
     }
 
     @Override

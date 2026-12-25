@@ -34,7 +34,7 @@ class CategoryControllerIT {
                 .id(UUID.randomUUID())
                 .name("Test Category " + UUID.randomUUID())
                 .slug("test-category-" + UUID.randomUUID())
-                .code("TEST_CAT")
+                .code("TEST_" + UUID.randomUUID().toString().substring(0, 8))
                 .description("Description")
                 .level(0)
                 .organizationCount(0)

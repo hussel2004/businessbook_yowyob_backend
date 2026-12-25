@@ -1,20 +1,23 @@
 package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.in.web.dto.OrganizationResponse;
-import com.businessbook.backend.domain.organization.model.Organization;
+import com.businessbook.backend.adapter.in.web.dto.PageResponse;
+import com.businessbook.backend.adapter.in.web.support.OrganizationPresenter;
+import com.businessbook.backend.domain.analytics.port.in.AnalyticsUseCase;
 import com.businessbook.backend.domain.organization.port.in.SearchOrganizationsUseCase;
 import com.businessbook.backend.domain.search.model.SearchOrganizationCriteria;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
 
 import java.math.BigDecimal;
-import java.util.UUID;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/organizations")
@@ -23,21 +26,12 @@ import java.util.UUID;
 public class OrganizationSearchController {
 
         private final SearchOrganizationsUseCase searchUseCase;
-        // Reusing OrganizationController's mapping logic would be ideal, but for now
-        // duplicating or using a mapper bean.
-        // For simplicity, I'll assume OrganizationController logic or simple mapping
-        // here.
-        // To avoid duplication, I'll rely on a simple mapping here or inject a shared
-        // mapper if extracted.
-        // Given the previous files, toResponse was private in OrganizationController.
-        // I will duplicate `toResponse` logic for independence or keep it minimal.
-        // Or I can add this method TO OrganizationController.
-        // Decided: Create separate controller to keep code clean, but I'll need to copy
-        // `toResponse` or make a simplified version.
+        private final AnalyticsUseCase analytics;
+        private final OrganizationPresenter presenter;
 
         @GetMapping("/search")
         @Operation(summary = "Search organizations", description = "Search organizations by name, category, location, and proximity.")
-        public Flux<OrganizationResponse> search(
+        public Mono<PageResponse<OrganizationResponse>> search(
                         @RequestParam(required = false) String q,
                         @RequestParam(required = false) String category,
                         @RequestParam(required = false) String city,
@@ -46,6 +40,7 @@ public class OrganizationSearchController {
                         @RequestParam(required = false) BigDecimal lng,
                         @RequestParam(required = false, defaultValue = "10.0") Double radius,
                         @RequestParam(required = false) Boolean verified,
+                        @RequestParam(required = false) String sort,
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "20") int size) {
 
@@ -59,51 +54,24 @@ public class OrganizationSearchController {
                                 .longitude(longitude)
                                 .radiusKm(radius)
                                 .isVerified(verified)
-                                .page(page)
-                                .size(size)
+                                .sort(sort)
+                                .page(Math.max(page, 0))
+                                .size(Math.min(Math.max(size, 1), 100))
                                 .build();
 
-                return searchUseCase.searchOrganizations(criteria)
-                                .map(this::toResponse);
+                return Mono.zip(presenter.present(searchUseCase.searchOrganizations(criteria)).collectList(),
+                                searchUseCase.countSearchOrganizations(criteria))
+                                .flatMap(resultat -> compterApparitions(criteria, resultat.getT1())
+                                                .thenReturn(new PageResponse<>(resultat.getT1(), criteria.getPage(),
+                                                                criteria.getSize(), resultat.getT2(),
+                                                                (int) Math.ceil((double) resultat.getT2() / criteria.getSize()))));
         }
 
-        private OrganizationResponse toResponse(Organization org) {
-                // Simplified mapping for search results
-                return new OrganizationResponse(
-                                org.getId(),
-                                org.getOwnerId(),
-                                org.getCode(),
-                                org.getLongName(),
-                                org.getShortName(),
-                                org.getSlug(),
-                                org.getTagline(),
-                                org.getDescription(),
-                                org.getLogoUrl(),
-                                org.getLogoThumbnailUrl(),
-                                org.getCoverImageUrl(),
-                                org.getLegalForm(),
-                                org.getRegistrationNumber(),
-                                org.getTaxNumber(),
-                                org.getYearFounded(),
-                                org.getEmployeeCountRange(),
-                                org.getAnnualRevenueRange(),
-                                org.getCapital(),
-                                org.getWebsiteUrl(),
-                                org.getSpokenLanguages(),
-                                org.getAcceptedPaymentMethods(),
-                                org.getStatus(),
-                                org.getIsVerified(),
-                                org.getVerifiedAt(),
-                                org.getIsFeatured(),
-                                org.getFeaturedUntil(),
-                                org.getKeywords(),
-                                org.getCategoryIds() != null && !org.getCategoryIds().isEmpty()
-                                                ? org.getCategoryIds().get(0)
-                                                : null,
-                                org.getProfileCompletionPct(),
-                                org.getCreatedAt(),
-                                org.getUpdatedAt(),
-                                java.util.Collections.emptyList() // Contacts not needed for list view usually
-                );
+        /** Une liste parcourue sans critère n'est pas une recherche : elle ne compte pas dans l'audience. */
+        private Mono<Void> compterApparitions(SearchOrganizationCriteria criteria, List<OrganizationResponse> resultats) {
+                boolean recherche = StringUtils.hasText(criteria.getQuery()) || StringUtils.hasText(criteria.getCity())
+                                || StringUtils.hasText(criteria.getCategoryId()) || criteria.hasLocation();
+                return recherche ? analytics.countSearchAppearances(resultats.stream().map(OrganizationResponse::id).toList())
+                                : Mono.empty();
         }
 }

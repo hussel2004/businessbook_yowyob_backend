@@ -16,8 +16,11 @@ public interface InquiryR2dbcRepository extends R2dbcRepository<InquiryEntity, U
 
         @Query("SELECT * FROM inquiry WHERE organization_id = :organizationId " +
                         "AND (:status IS NULL OR status = :status) " +
-                        "ORDER BY created_at DESC")
-        Flux<InquiryEntity> findByOrganizationId(UUID organizationId, String status);
+                        "ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+        Flux<InquiryEntity> findByOrganizationId(UUID organizationId, String status, int offset, int limit);
+
+        @Query("SELECT * FROM inquiry WHERE sender_id = :senderId ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+        Flux<InquiryEntity> findBySenderId(UUID senderId, int offset, int limit);
 
         @Query("SELECT COUNT(*) FROM inquiry WHERE organization_id = :organizationId " +
                         "AND (:status IS NULL OR status = :status)")

@@ -8,6 +8,5 @@ import java.util.UUID;
 public record TrackClickRequest(
         @NotBlank String targetType,
         @NotNull UUID targetId,
-        @NotBlank String clickType, // phone, website, whatsapp, email, directions
         String sessionId) {
 }

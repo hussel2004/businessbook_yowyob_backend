@@ -1,7 +1,6 @@
 package com.businessbook.backend.domain.organization.port.in;
 
 import com.businessbook.backend.domain.organization.model.OrganizationMember;
-import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
@@ -11,46 +10,23 @@ import java.util.UUID;
  */
 public interface OrganizationMemberUseCase {
 
-        /**
-         * Get all members of an organization.
-         */
-        Flux<OrganizationMember> getMembers(UUID organizationId);
+    /**
+     * Invite an existing user. They become a member only once they accept.
+     *
+     * @param role ADMIN (tout, sauf supprimer l'entreprise), MANAGER (fiche, commandes et messages)
+     *             ou STAFF (commandes et messages)
+     */
+    Mono<OrganizationMember> inviteMember(UUID organizationId, String email, String role);
 
-        /**
-         * Get a specific member record.
-         */
-        Mono<OrganizationMember> getMember(UUID organizationId, UUID memberId);
+    Mono<OrganizationMember> updateMember(UUID organizationId, UUID memberId, String role);
 
-        /**
-         * Invite a new member to the organization.
-         */
-        Mono<OrganizationMember> inviteMember(UUID organizationId, InviteMemberCommand command);
+    /**
+     * Remove a member from the organization, or cancel a pending invitation.
+     */
+    Mono<Void> removeMember(UUID organizationId, UUID memberId);
 
-        /**
-         * Update a member's role or branch assignment.
-         */
-        Mono<OrganizationMember> updateMember(UUID organizationId, UUID memberId, UpdateMemberCommand command);
+    /** Only the invited person can accept. */
+    Mono<OrganizationMember> acceptInvitation(UUID memberId, UUID actorId);
 
-        /**
-         * Remove a member from the organization.
-         */
-        Mono<Void> removeMember(UUID organizationId, UUID memberId);
-
-        /**
-         * Check if a user is a member of an organization with specific permissions.
-         */
-        Mono<Boolean> isMember(UUID organizationId, UUID userId);
-
-        record InviteMemberCommand(
-                        String email,
-                        String role, // ADMIN, MANAGER, STAFF
-                        UUID agencyId,
-                        UUID invitedBy) {
-        }
-
-        record UpdateMemberCommand(
-                        String role,
-                        UUID agencyId,
-                        UUID updatedBy) {
-        }
+    Mono<Void> declineInvitation(UUID memberId, UUID actorId);
 }

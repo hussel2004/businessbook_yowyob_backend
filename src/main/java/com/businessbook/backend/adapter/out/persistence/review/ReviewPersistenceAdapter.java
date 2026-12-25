@@ -53,6 +53,17 @@ public class ReviewPersistenceAdapter implements ReviewRepository {
     }
 
     @Override
+    public Flux<Review> findForOwner(String reviewableType, UUID reviewableId, String status, int offset, int limit) {
+        return repository.findForOwner(reviewableType, reviewableId, status == null ? "" : status, offset, limit)
+                .map(mapper::toDomain);
+    }
+
+    @Override
+    public Mono<Long> countForOwner(String reviewableType, UUID reviewableId, String status) {
+        return repository.countForOwner(reviewableType, reviewableId, status == null ? "" : status);
+    }
+
+    @Override
     public Mono<Review> save(Review review) {
         return repository.save(mapper.toEntity(review)).map(mapper::toDomain);
     }

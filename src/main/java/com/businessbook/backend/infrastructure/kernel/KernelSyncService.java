@@ -17,6 +17,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,6 +28,18 @@ public class KernelSyncService implements KernelActorSyncPort {
 
     @Qualifier("kernelClient")
     private final WebClient kernelClient;
+
+    @Override
+    public Mono<KernelAccount> currentAccount() {
+        return userJwt()
+                .flatMap(jwt -> kernelClient.get()
+                        .uri("/api/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + jwt)
+                        .retrieve()
+                        .bodyToMono(AccountWrapper.class))
+                .filter(w -> w.data() != null && w.data().email() != null && !w.data().email().isBlank())
+                .map(w -> new KernelAccount(w.data().email().trim().toLowerCase(Locale.ROOT), w.data().username()));
+    }
 
     @Override
     public Mono<UUID> registerBusinessActor(String name) {
@@ -173,6 +186,12 @@ public class KernelSyncService implements KernelActorSyncPort {
                 .switchIfEmpty(Mono.error(new ResponseStatusException(
                         HttpStatus.UNAUTHORIZED, "No user session available for kernel sync")));
     }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record AccountWrapper(boolean success, AccountData data) {}
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record AccountData(String email, String username) {}
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record BusinessActorWrapper(boolean success, BusinessActorData data, String message) {}

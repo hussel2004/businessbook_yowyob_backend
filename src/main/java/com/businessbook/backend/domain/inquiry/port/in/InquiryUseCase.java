@@ -19,6 +19,8 @@ public interface InquiryUseCase {
 
     Mono<Long> countByOrganization(UUID organizationId, String status);
 
+    Flux<Inquiry> getInquiriesBySender(UUID senderId, int page, int size);
+
     Mono<Inquiry> markAsRead(UUID id);
 
     Mono<Inquiry> replyToInquiry(UUID id, String replyMessage);

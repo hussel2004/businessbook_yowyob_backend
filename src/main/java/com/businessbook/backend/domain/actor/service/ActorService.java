@@ -7,12 +7,13 @@ import com.businessbook.backend.domain.actor.port.out.KernelActorSyncPort;
 import com.businessbook.backend.domain.user.model.AccountType;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.UUID;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Service implementing actor (profile) use cases.
@@ -75,46 +76,76 @@ public class ActorService implements ActorUseCase {
     @Override
     public Mono<Actor> getOrCreateActor(UUID userId) {
         return actorRepository.findByUserId(userId)
-                .flatMap(actor -> {
-                    if (actor.getKernelBusinessActorId() != null) {
-                        return Mono.just(actor);
-                    }
-                    // Actor exists but was never synced to kernel — sync now
-                    String name = resolveActorName(actor);
-                    return kernelSyncPort.registerBusinessActor(name)
-                            .flatMap(kernelId -> {
-                                actor.setKernelBusinessActorId(kernelId);
-                                actor.setUpdatedAt(Instant.now());
-                                return actorRepository.save(actor);
-                            })
-                            .onErrorResume(ex -> {
-                                log.warn("Kernel actor sync failed for existing actor {} — login proceeds: {}",
-                                        actor.getId(), ex.getMessage());
-                                return Mono.just(actor);
-                            });
+                .switchIfEmpty(Mono.defer(() -> createActor(userId)))
+                .flatMap(this::completeIdentity)
+                .flatMap(this::registerOnKernel);
+    }
+
+    private Mono<Actor> createActor(UUID userId) {
+        log.info("Auto-provisioning actor for kernel user {}", userId);
+        return actorRepository.save(Actor.builder()
+                        .userId(userId)
+                        .actorType("individual")
+                        .accountType(AccountType.VISITOR)
+                        .createdAt(Instant.now())
+                        .updatedAt(Instant.now())
+                        .build())
+                // À la première connexion le site envoie plusieurs requêtes : une autre a pu créer le profil.
+                .onErrorResume(DataIntegrityViolationException.class, e -> actorRepository.findByUserId(userId));
+    }
+
+    /** L'adresse vient du kernel, le nom de l'inscription ; ce que l'utilisateur a déjà saisi est conservé. */
+    private Mono<Actor> completeIdentity(Actor actor) {
+        if (actor.getEmail() != null) {
+            return Mono.just(actor);
+        }
+        return kernelSyncPort.currentAccount()
+                .flatMap(account -> actorRepository.takeSignUpNames(account.email())
+                        .defaultIfEmpty(new ActorRepository.SignUpNames(null, null, null))
+                        .flatMap(names -> {
+                            actor.setEmail(account.email());
+                            if (actor.getFirstName() == null && actor.getLastName() == null) {
+                                actor.setFirstName(names.firstName());
+                                actor.setLastName(names.lastName());
+                            }
+                            if (actor.getDisplayName() == null) {
+                                actor.setDisplayName(names.displayName() != null ? names.displayName()
+                                        : publicName(account.username()));
+                            }
+                            actor.setUpdatedAt(Instant.now());
+                            return actorRepository.save(actor);
+                        }))
+                .onErrorResume(ex -> {
+                    log.warn("Kernel account lookup failed for actor {} — login proceeds: {}", actor.getId(), ex.getMessage());
+                    return Mono.just(actor);
                 })
-                .switchIfEmpty(Mono.defer(() -> {
-                    log.info("Auto-provisioning actor for kernel user {}", userId);
-                    Actor newActor = Actor.builder()
-                            .userId(userId)
-                            .actorType("individual")
-                            .accountType(AccountType.VISITOR)
-                            .createdAt(Instant.now())
-                            .updatedAt(Instant.now())
-                            .build();
-                    return actorRepository.save(newActor)
-                            .flatMap(saved -> kernelSyncPort.registerBusinessActor("BusinessBook User")
-                                    .flatMap(kernelId -> {
-                                        saved.setKernelBusinessActorId(kernelId);
-                                        saved.setUpdatedAt(Instant.now());
-                                        return actorRepository.save(saved);
-                                    })
-                                    .onErrorResume(ex -> {
-                                        log.warn("Kernel actor sync failed for new actor {} — login proceeds: {}",
-                                                saved.getId(), ex.getMessage());
-                                        return Mono.just(saved);
-                                    }));
-                }));
+                .defaultIfEmpty(actor);
+    }
+
+    /** Certains comptes ont leur adresse pour nom d'utilisateur : elle ne doit pas s'afficher sur leurs avis. */
+    private static String publicName(String username) {
+        return username == null || username.contains("@") ? null : username;
+    }
+
+    private Mono<Actor> registerOnKernel(Actor actor) {
+        if (actor.getKernelBusinessActorId() != null) {
+            return Mono.just(actor);
+        }
+        return kernelSyncPort.registerBusinessActor(resolveActorName(actor))
+                .flatMap(kernelId -> {
+                    actor.setKernelBusinessActorId(kernelId);
+                    actor.setUpdatedAt(Instant.now());
+                    return actorRepository.save(actor);
+                })
+                .onErrorResume(ex -> {
+                    log.warn("Kernel actor sync failed for actor {} — login proceeds: {}", actor.getId(), ex.getMessage());
+                    return Mono.just(actor);
+                });
+    }
+
+    @Override
+    public Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName) {
+        return actorRepository.rememberSignUp(email, new ActorRepository.SignUpNames(firstName, lastName, displayName));
     }
 
     @Override

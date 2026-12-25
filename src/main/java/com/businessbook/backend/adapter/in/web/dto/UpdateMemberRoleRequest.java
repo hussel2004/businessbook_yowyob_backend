@@ -1,8 +1,8 @@
 package com.businessbook.backend.adapter.in.web.dto;
 
-import java.util.UUID;
+import jakarta.validation.constraints.NotBlank;
 
+/** @param role ADMIN, MANAGER ou STAFF */
 public record UpdateMemberRoleRequest(
-                String role,
-                UUID agencyId) {
+        @NotBlank String role) {
 }

@@ -31,7 +31,6 @@ public interface CategoryRepository {
 
     Mono<Void> delete(UUID id);
 
-    Mono<Void> incrementOrganizationCount(UUID categoryId);
-
-    Mono<Void> decrementOrganizationCount(UUID categoryId);
+    /** Recompte les entreprises visibles de chaque catégorie. */
+    Mono<Void> refreshOrganizationCounts();
 }

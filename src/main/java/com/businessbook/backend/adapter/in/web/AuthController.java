@@ -1,9 +1,12 @@
 package com.businessbook.backend.adapter.in.web;
 
+import com.businessbook.backend.adapter.in.web.dto.CurrentUserResponse;
 import com.businessbook.backend.adapter.in.web.dto.RegisterRequest;
 import com.businessbook.backend.adapter.in.web.dto.kernel.*;
+import com.businessbook.backend.application.admin.ModerationService;
 import com.businessbook.backend.domain.actor.port.in.ActorUseCase;
 import com.businessbook.backend.domain.organization.port.in.CreateOrganizationUseCase;
+import com.businessbook.backend.infrastructure.exception.UnauthorizedException;
 import com.businessbook.backend.infrastructure.kernel.KernelAuthService;
 import com.businessbook.backend.infrastructure.security.AuthenticatedUser;
 import jakarta.validation.Valid;
@@ -13,9 +16,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Mono;
 
-import java.util.List;
-import java.util.Map;
-
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor
@@ -24,6 +24,7 @@ public class AuthController {
     private final KernelAuthService kernelAuthService;
     private final ActorUseCase actorUseCase;
     private final CreateOrganizationUseCase organizationUseCase;
+    private final ModerationService moderation;
 
     /**
      * Étape 0 (optionnelle) — vérifie si le compte existe.
@@ -60,39 +61,20 @@ public class AuthController {
      * GET /api/auth/me
      */
     @GetMapping("/me")
-    public Mono<Map<String, Object>> getCurrentUser(@AuthenticationPrincipal AuthenticatedUser user) {
+    public Mono<CurrentUserResponse> getCurrentUser(@AuthenticationPrincipal AuthenticatedUser user) {
         if (user == null) {
-            return Mono.error(new org.springframework.web.server.ResponseStatusException(
-                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Non authentifié"));
+            return Mono.error(new UnauthorizedException("Connexion requise"));
         }
-        // JWT kernel valide = email vérifié (kernel bloque les non-vérifiés dès discover-contexts)
-        // accountType = BUSINESS uniquement via le passage self-service "devenir business owner"
-        // (actor.accountType, voir POST /api/actors/me/become-business-owner). ROLE_OWNER /
-        // organizations:write NE DOIVENT PAS servir de signal ici : le kernel accorde ces
-        // permissions automatiquement à TOUT propriétaire de tenant dès l'inscription
-        // (RolesTenantOwnerRoleProvisioner côté kernel, rôle OWNER) — donc absolument tous les
-        // utilisateurs les ont, visiteur ou pas. Les utiliser rendrait la distinction inopérante
-        // (constaté : un compte visiteur fraîchement créé se voyait déjà proposer l'interface
-        // business owner).
-        List<String> perms = user.getPermissions();
-        // Auto-provision actor and back-fill any orgs not yet synced to kernel
+        // accountType = BUSINESS vient uniquement de « devenir commerçant » (actor.accountType). Les
+        // permissions kernel ROLE_OWNER / organizations:write ne peuvent pas servir de signal : le kernel
+        // les donne à tout propriétaire de tenant dès l'inscription, visiteurs compris.
         return actorUseCase.getOrCreateActor(user.getId())
+                // Rattrape les entreprises qui n'ont pas pu être synchronisées avec le kernel
                 .flatMap(actor -> organizationUseCase.syncPendingOrganizations(actor.getId())
                         .then(organizationUseCase.importFromKernel(actor.getId()))
-                        .thenReturn(actor))
-                .map(actor -> {
-                boolean isBusiness = actor.isBusinessOwner();
-                return Map.<String, Object>of(
-                "id", user.getId().toString(),
-                "tenantId", user.getTenantId().toString(),
-                "organizationId", user.getOrganizationId() != null ? user.getOrganizationId().toString() : "",
-                "permissions", perms,
-                "emailVerified", true,
-                "accountType", isBusiness ? "BUSINESS" : "VISITOR",
-                "isPlatformAdmin", user.isPlatformAdmin(),
-                "isPlatformSuperAdmin", user.isPlatformSuperAdmin()
-                );
-                });
+                        .then(moderation.suspension(actor.getId())
+                                .map(motif -> CurrentUserResponse.of(user, actor, motif))
+                                .defaultIfEmpty(CurrentUserResponse.of(user, actor, null))));
     }
 
     /**
@@ -101,7 +83,11 @@ public class AuthController {
      */
     @PostMapping("/sign-up")
     public Mono<Object> signUp(@Valid @RequestBody RegisterRequest request) {
-        return kernelAuthService.signUp(request);
+        return kernelAuthService.signUp(request)
+                .flatMap(reponse -> actorUseCase.rememberSignUp(request.email(), request.firstName(), request.lastName(),
+                                request.displayName())
+                        .onErrorComplete()
+                        .thenReturn(reponse));
     }
 
     /**

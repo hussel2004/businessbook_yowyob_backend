@@ -43,7 +43,13 @@ public class InquiryPersistenceAdapter implements InquiryRepository {
 
     @Override
     public Flux<Inquiry> findByOrganizationId(UUID organizationId, String status, int offset, int limit) {
-        return inquiryR2dbcRepository.findByOrganizationId(organizationId, status)
+        return inquiryR2dbcRepository.findByOrganizationId(organizationId, status, offset, limit)
+                .map(inquiryMapper::toDomain);
+    }
+
+    @Override
+    public Flux<Inquiry> findBySenderId(UUID senderId, int offset, int limit) {
+        return inquiryR2dbcRepository.findBySenderId(senderId, offset, limit)
                 .map(inquiryMapper::toDomain);
     }
 

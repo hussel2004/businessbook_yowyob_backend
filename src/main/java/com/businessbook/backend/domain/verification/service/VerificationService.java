@@ -87,4 +87,14 @@ public class VerificationService implements VerificationUseCase {
     public Mono<Boolean> isOrganizationVerified(UUID organizationId) {
         return verificationDocumentRepository.existsApprovedByOrganizationId(organizationId);
     }
+
+    @Override
+    public Flux<VerificationDocument> getDocuments(String status, int page, int size) {
+        return verificationDocumentRepository.findByStatus(status, page * size, size);
+    }
+
+    @Override
+    public Mono<Long> countDocuments(String status) {
+        return verificationDocumentRepository.countByStatus(status);
+    }
 }

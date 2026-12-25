@@ -9,7 +9,7 @@ import java.util.UUID;
 public interface FavoriteUseCase {
     Mono<Favorite> addFavorite(Favorite favorite);
 
-    Mono<Void> removeFavorite(UUID id);
+    Mono<Void> removeFavorite(UUID actorId, UUID id);
 
     Mono<Void> removeFavoriteByTarget(UUID actorId, String favoritableType, UUID favoritableId);
 

@@ -16,6 +16,9 @@ public class PromotionResponse {
 
     private UUID id;
     private UUID organizationId;
+    private String organizationName;
+    private String organizationSlug;
+    private String organizationLogo;
     private UUID agencyId;
     private String title;
     private String description;

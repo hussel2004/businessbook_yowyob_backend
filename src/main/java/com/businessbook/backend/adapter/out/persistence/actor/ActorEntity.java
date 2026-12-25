@@ -39,6 +39,8 @@ public class ActorEntity {
     @Column("last_name")
     private String lastName;
 
+    private String email;
+
     private String bio;
 
     @Column("avatar_url")

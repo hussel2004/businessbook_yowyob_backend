@@ -1,5 +1,6 @@
 package com.businessbook.backend.domain.review.service;
 
+import com.businessbook.backend.domain.actor.model.Actor;
 import com.businessbook.backend.domain.actor.port.out.ActorRepository;
 import com.businessbook.backend.domain.review.model.*;
 import com.businessbook.backend.domain.review.port.in.ReviewUseCase;
@@ -17,6 +18,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Service implementation for review operations.
@@ -35,6 +37,14 @@ public class ReviewService implements ReviewUseCase {
     private final com.businessbook.backend.domain.organization.port.out.OrganizationRepository organizationRepository;
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String AUTEUR_SANS_NOM = "Utilisateur";
+
+    /** Un profil créé à la première connexion n'a pas encore de nom : l'avis doit passer quand même. */
+    private static String nomPublic(Actor actor) {
+        return Stream.of(actor.getFullName(), actor.getDisplayName())
+                .filter(nom -> nom != null && !nom.isBlank())
+                .findFirst().orElse(AUTEUR_SANS_NOM);
+    }
 
     @Override
     public Flux<Review> getOrganizationReviews(UUID organizationId, int page, int size) {
@@ -43,6 +53,18 @@ public class ReviewService implements ReviewUseCase {
         int offset = page * effectiveSize;
         return reviewRepository.findByReviewableTypeAndReviewableIdPaged(
                 Review.TYPE_ORGANIZATION, organizationId, offset, effectiveSize);
+    }
+
+    @Override
+    public Flux<Review> getReviewsForOwner(UUID organizationId, String status, int page, int size) {
+        int effectiveSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        return reviewRepository.findForOwner(Review.TYPE_ORGANIZATION, organizationId, status,
+                Math.max(page, 0) * effectiveSize, effectiveSize);
+    }
+
+    @Override
+    public Mono<Long> countReviewsForOwner(UUID organizationId, String status) {
+        return reviewRepository.countForOwner(Review.TYPE_ORGANIZATION, organizationId, status);
     }
 
     @Override
@@ -88,10 +110,8 @@ public class ReviewService implements ReviewUseCase {
 
                     // Fetch actor to get the author name
                     return actorRepository.findById(authorId)
-                            .map(actor -> actor.getFullName() != null && !actor.getFullName().isBlank()
-                                    ? actor.getFullName()
-                                    : actor.getDisplayName())
-                            .defaultIfEmpty("Anonyme")
+                            .map(ReviewService::nomPublic)
+                            .defaultIfEmpty(AUTEUR_SANS_NOM)
                             .flatMap(authorName -> {
                                 Review review = Review.builder()
                                         .id(UUID.randomUUID())
@@ -117,11 +137,7 @@ public class ReviewService implements ReviewUseCase {
                                 return reviewRepository.save(review)
                                         .flatMap(savedReview ->
                                 // Update stats
-                                reviewStatsRepository.upsert(
-                                        command.reviewableType(),
-                                        command.reviewableId(),
-                                        command.rating(),
-                                        true)
+                                reviewStatsRepository.refresh(command.reviewableType(), command.reviewableId())
                                         .thenReturn(savedReview));
                             });
                 });
@@ -136,7 +152,7 @@ public class ReviewService implements ReviewUseCase {
                 .switchIfEmpty(Mono.error(new NotFoundException("Review not found: " + reviewId)))
                 .flatMap(existing -> {
                     // Check ownership
-                    if (!existing.getAuthorId().equals(authorId)) {
+                    if (!authorId.equals(existing.getAuthorId())) {
                         return Mono.error(new ForbiddenException("You can only edit your own reviews"));
                     }
 
@@ -160,16 +176,8 @@ public class ReviewService implements ReviewUseCase {
                             .flatMap(savedReview -> {
                                 // Update stats if rating changed
                                 if (command.rating() != null && !command.rating().equals(oldRating)) {
-                                    return reviewStatsRepository.upsert(
-                                            existing.getReviewableType(),
-                                            existing.getReviewableId(),
-                                            oldRating,
-                                            false) // decrement old
-                                            .then(reviewStatsRepository.upsert(
-                                                    existing.getReviewableType(),
-                                                    existing.getReviewableId(),
-                                                    command.rating(),
-                                                    true)) // increment new
+                                    return reviewStatsRepository
+                                            .refresh(existing.getReviewableType(), existing.getReviewableId())
                                             .thenReturn(savedReview);
                                 }
                                 return Mono.just(savedReview);
@@ -186,7 +194,7 @@ public class ReviewService implements ReviewUseCase {
                 .switchIfEmpty(Mono.error(new NotFoundException("Review not found: " + reviewId)))
                 .flatMap(review -> {
                     // Check ownership (or admin)
-                    if (!review.getAuthorId().equals(requesterId)) {
+                    if (!requesterId.equals(review.getAuthorId())) {
                         return Mono.error(new ForbiddenException("You can only delete your own reviews"));
                     }
 
@@ -197,88 +205,61 @@ public class ReviewService implements ReviewUseCase {
                     return reviewRepository.save(review)
                             .flatMap(saved ->
                     // Update stats
-                    reviewStatsRepository.upsert(
-                            saved.getReviewableType(),
-                            saved.getReviewableId(),
-                            saved.getRating(),
-                            false) // decrement
-                            .then());
+                    reviewStatsRepository.refresh(saved.getReviewableType(), saved.getReviewableId()).then());
                 });
     }
 
+    /** Un votant a un seul avis sur la question : revoter remplace le vote précédent. */
     @Override
     @Transactional
     public Mono<ReviewVote> voteOnReview(UUID reviewId, UUID actorId, VoteCommand command) {
-        log.info("Voting on review: {} by actor: {}, vote: {}", reviewId, actorId, command.voteType());
-
-        return reviewRepository.findById(reviewId)
-                .switchIfEmpty(Mono.error(new NotFoundException("Review not found: " + reviewId)))
+        String type = command.voteType();
+        if (!ReviewVote.VOTE_HELPFUL.equals(type) && !ReviewVote.VOTE_NOT_HELPFUL.equals(type)) {
+            return Mono.error(new ValidationException("Le vote doit être « helpful » ou « not_helpful »"));
+        }
+        String oppose = ReviewVote.VOTE_HELPFUL.equals(type) ? ReviewVote.VOTE_NOT_HELPFUL : ReviewVote.VOTE_HELPFUL;
+        return getReviewById(reviewId)
                 .flatMap(review -> {
-                    // Cannot vote on own review
-                    if (review.getAuthorId().equals(actorId)) {
+                    if (actorId.equals(review.getAuthorId())) {
                         return Mono.error(new ValidationException("You cannot vote on your own review"));
                     }
-
-                    // Check if already voted
-                    return reviewVoteRepository.existsByReviewIdAndActorId(reviewId, actorId)
-                            .flatMap(exists -> {
-                                if (exists) {
-                                    return Mono.error(new ConflictException("You have already voted on this review"));
-                                }
-
-                                ReviewVote vote = ReviewVote.builder()
-                                        .id(UUID.randomUUID())
-                                        .reviewId(reviewId)
-                                        .actorId(actorId)
-                                        .voteType(command.voteType())
-                                        .createdAt(Instant.now())
-                                        .build();
-
-                                return reviewVoteRepository.save(vote)
-                                        .flatMap(savedVote -> {
-                                            // Update review counters
-                                            if (ReviewVote.VOTE_HELPFUL.equals(command.voteType())) {
-                                                review.setHelpfulCount(
-                                                        (review.getHelpfulCount() != null ? review.getHelpfulCount()
-                                                                : 0) + 1);
-                                            } else {
-                                                review.setNotHelpfulCount(
-                                                        (review.getNotHelpfulCount() != null
-                                                                ? review.getNotHelpfulCount()
-                                                                : 0) + 1);
-                                            }
-                                            return reviewRepository.save(review)
-                                                    .thenReturn(savedVote);
-                                        });
-                            });
-                });
+                    return reviewVoteRepository.findByReviewIdAndActorIdAndVoteType(reviewId, actorId, type)
+                            .switchIfEmpty(Mono.defer(() -> reviewVoteRepository
+                                    .findByReviewIdAndActorIdAndVoteType(reviewId, actorId, oppose)
+                                    .flatMap(ancien -> reviewVoteRepository.deleteById(ancien.getId()))
+                                    .then(reviewVoteRepository.save(ReviewVote.builder()
+                                            .id(UUID.randomUUID())
+                                            .reviewId(reviewId)
+                                            .actorId(actorId)
+                                            .voteType(type)
+                                            .createdAt(Instant.now())
+                                            .build()))));
+                })
+                .flatMap(vote -> recompterVotes(reviewId).thenReturn(vote));
     }
 
     @Override
     @Transactional
     public Mono<Void> removeVote(UUID reviewId, UUID actorId) {
         log.info("Removing vote on review: {} by actor: {}", reviewId, actorId);
-
         return reviewVoteRepository.findByReviewIdAndActorIdAndVoteType(reviewId, actorId, ReviewVote.VOTE_HELPFUL)
                 .switchIfEmpty(reviewVoteRepository.findByReviewIdAndActorIdAndVoteType(reviewId, actorId,
                         ReviewVote.VOTE_NOT_HELPFUL))
                 .switchIfEmpty(Mono.error(new NotFoundException("Vote not found")))
-                .flatMap(vote -> {
-                    return reviewRepository.findById(reviewId)
-                            .flatMap(review -> {
-                                // Update counters
-                                if (ReviewVote.VOTE_HELPFUL.equals(vote.getVoteType())) {
-                                    review.setHelpfulCount(Math.max(0,
-                                            (review.getHelpfulCount() != null ? review.getHelpfulCount() : 0) - 1));
-                                } else {
-                                    review.setNotHelpfulCount(Math.max(0,
-                                            (review.getNotHelpfulCount() != null ? review.getNotHelpfulCount() : 0)
-                                                    - 1));
-                                }
-                                return reviewRepository.save(review);
-                            })
-                            .then(reviewVoteRepository.deleteById(vote.getId()));
-                });
+                .flatMap(vote -> reviewVoteRepository.deleteById(vote.getId())
+                        .then(recompterVotes(reviewId)));
+    }
+
+    private Mono<Void> recompterVotes(UUID reviewId) {
+        return Mono.zip(getReviewById(reviewId),
+                        reviewVoteRepository.countHelpfulByReviewId(reviewId),
+                        reviewVoteRepository.countNotHelpfulByReviewId(reviewId))
+                .flatMap(r -> {
+                    r.getT1().setHelpfulCount(r.getT2().intValue());
+                    r.getT1().setNotHelpfulCount(r.getT3().intValue());
+                    return reviewRepository.save(r.getT1());
+                })
+                .then();
     }
 
     @Override
@@ -290,7 +271,7 @@ public class ReviewService implements ReviewUseCase {
                 .switchIfEmpty(Mono.error(new NotFoundException("Review not found: " + reviewId)))
                 .flatMap(review -> {
                     // Cannot report own review
-                    if (review.getAuthorId().equals(reporterId)) {
+                    if (reporterId.equals(review.getAuthorId())) {
                         return Mono.error(new ValidationException("You cannot report your own review"));
                     }
 
@@ -324,6 +305,8 @@ public class ReviewService implements ReviewUseCase {
                                             }
 
                                             return reviewRepository.save(review)
+                                                    .then(reviewStatsRepository.refresh(
+                                                            review.getReviewableType(), review.getReviewableId()))
                                                     .thenReturn(savedReport);
                                         });
                             });
@@ -443,7 +426,10 @@ public class ReviewService implements ReviewUseCase {
                     review.setModeratedBy(moderatorId);
                     review.setModerationReason(command.reason());
 
-                    return reviewRepository.save(review);
+                    return reviewRepository.save(review)
+                            .flatMap(saved -> reviewStatsRepository
+                                    .refresh(saved.getReviewableType(), saved.getReviewableId())
+                                    .thenReturn(saved));
                 });
     }
 }

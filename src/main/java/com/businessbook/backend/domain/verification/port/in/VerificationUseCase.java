@@ -25,6 +25,11 @@ public interface VerificationUseCase {
 
     Mono<Long> countPendingDocuments();
 
+    /** @param status pending, approved ou rejected ; vide = tous */
+    Flux<VerificationDocument> getDocuments(String status, int page, int size);
+
+    Mono<Long> countDocuments(String status);
+
     Mono<Void> deleteDocument(UUID id);
 
     /**

@@ -7,6 +7,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -14,7 +15,10 @@ import java.util.UUID;
  */
 public interface AnalyticsRepository {
 
+    /** Enregistre l'événement et met à jour aussitôt le total du jour. */
     Mono<AnalyticsEvent> save(AnalyticsEvent event);
+
+    Mono<Void> countSearchAppearances(Collection<UUID> organizationIds);
 
     Flux<AnalyticsEvent> findByTargetTypeAndTargetId(String targetType, UUID targetId);
 
@@ -34,7 +38,4 @@ public interface AnalyticsRepository {
     Flux<AnalyticsDaily> findDailyByTargetTypeAndTargetIdBetweenDates(
             String targetType, UUID targetId, LocalDate startDate, LocalDate endDate);
 
-    Mono<AnalyticsDaily> saveDaily(AnalyticsDaily daily);
-
-    Mono<AnalyticsDaily> upsertDaily(AnalyticsDaily daily);
 }

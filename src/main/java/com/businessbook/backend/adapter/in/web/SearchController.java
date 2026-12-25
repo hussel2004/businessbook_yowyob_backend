@@ -1,11 +1,13 @@
 package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.in.web.dto.OrganizationSearchResponse;
+import com.businessbook.backend.domain.organization.port.out.OrganizationRepository;
 import com.businessbook.backend.domain.search.port.in.SearchUseCase;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -17,6 +19,7 @@ import reactor.core.publisher.Mono;
 public class SearchController {
 
     private final SearchUseCase searchUseCase;
+    private final OrganizationRepository organizationRepository;
 
     @GetMapping
     @Operation(summary = "Search organizations", description = "Full-text search with filters")
@@ -50,7 +53,7 @@ public class SearchController {
     @GetMapping("/suggestions")
     @Operation(summary = "Get suggestions", description = "Autocomplete suggestions")
     public Flux<String> getSuggestions(@RequestParam String text) {
-        return searchUseCase.getSuggestions(text);
+        return StringUtils.hasText(text) ? organizationRepository.suggestNames(text, 5) : Flux.empty();
     }
 
     @PostMapping("/reindex")

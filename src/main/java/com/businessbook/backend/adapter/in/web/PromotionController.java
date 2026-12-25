@@ -5,8 +5,10 @@ import com.businessbook.backend.adapter.in.web.dto.PageResponse;
 import com.businessbook.backend.adapter.in.web.dto.PromotionResponse;
 import com.businessbook.backend.adapter.in.web.dto.RedeemPromotionRequest;
 import com.businessbook.backend.adapter.in.web.dto.UpdatePromotionRequest;
+import com.businessbook.backend.adapter.in.web.support.PromotionPresenter;
 import com.businessbook.backend.domain.promotion.model.Promotion;
 import com.businessbook.backend.domain.promotion.port.in.PromotionUseCase;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,6 +30,8 @@ import java.util.UUID;
 public class PromotionController {
 
         private final PromotionUseCase promotionUseCase;
+        private final PromotionPresenter presenter;
+        private final OrganizationAccess organizationAccess;
 
         @PostMapping("/organizations/{organizationId}/promotions")
         @ResponseStatus(HttpStatus.CREATED)
@@ -51,7 +55,7 @@ public class PromotionController {
                                 .maxUses(request.getMaxUses())
                                 .build();
                 return promotionUseCase.createPromotion(promotion)
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         @GetMapping("/organizations/{organizationId}/promotions")
@@ -60,17 +64,17 @@ public class PromotionController {
                         @PathVariable UUID organizationId,
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "10") int size) {
-                return Mono.zip(
-                                promotionUseCase.getPromotionsByOrganization(organizationId, page, size)
-                                                .map(this::toResponse)
-                                                .collectList(),
-                                promotionUseCase.countPromotionsByOrganization(organizationId))
-                                .map(tuple -> new PageResponse<>(
-                                                tuple.getT1(),
-                                                page,
-                                                size,
-                                                tuple.getT2(),
-                                                (int) Math.ceil((double) tuple.getT2() / size)));
+                // Brouillons, promotions en pause et expirées ne regardent que l'entreprise.
+                return organizationAccess.peutGerer(organizationId).flatMap(gere -> page(
+                                promotionUseCase.getPromotionsByOrganization(organizationId, !gere, page, size),
+                                promotionUseCase.countPromotionsByOrganization(organizationId, !gere), page, size));
+        }
+
+        private Mono<PageResponse<PromotionResponse>> page(Flux<Promotion> promotions, Mono<Long> total, int page,
+                        int size) {
+                return Mono.zip(presenter.present(promotions).collectList(), total)
+                                .map(r -> new PageResponse<>(r.getT1(), page, size, r.getT2(),
+                                                (int) Math.ceil((double) r.getT2() / Math.max(size, 1))));
         }
 
         @GetMapping("/promotions")
@@ -78,16 +82,14 @@ public class PromotionController {
         public Flux<PromotionResponse> getActivePromotions(
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "10") int size) {
-                return promotionUseCase.getActivePromotions(page, size)
-                                .map(this::toResponse);
+                return presenter.present(promotionUseCase.getActivePromotions(page, size));
         }
 
         @GetMapping("/promotions/featured")
         @Operation(summary = "List featured promotions")
         public Flux<PromotionResponse> getFeaturedPromotions(
                         @RequestParam(defaultValue = "5") int limit) {
-                return promotionUseCase.getFeaturedPromotions(limit)
-                                .map(this::toResponse);
+                return presenter.present(promotionUseCase.getFeaturedPromotions(limit));
         }
 
         @GetMapping("/public/promotions")
@@ -96,24 +98,15 @@ public class PromotionController {
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "12") int size,
                         @RequestParam(required = false) String category) {
-                return Mono.zip(
-                                promotionUseCase.getActivePromotions(page, size)
-                                                .map(this::toResponse)
-                                                .collectList(),
-                                promotionUseCase.countActivePromotions())
-                                .map(tuple -> new PageResponse<>(
-                                                tuple.getT1(),
-                                                page,
-                                                size,
-                                                tuple.getT2(),
-                                                (int) Math.ceil((double) tuple.getT2() / size)));
+                return page(promotionUseCase.getPublicPromotions(category, page, size),
+                                promotionUseCase.countPublicPromotions(category), page, size);
         }
 
         @GetMapping("/promotions/{id}")
         @Operation(summary = "Get a promotion by ID")
         public Mono<PromotionResponse> getPromotionById(@PathVariable UUID id) {
                 return promotionUseCase.getPromotionById(id)
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         @PutMapping("/promotions/{id}")
@@ -136,21 +129,21 @@ public class PromotionController {
                                 .isFeatured(request.getIsFeatured())
                                 .build();
                 return promotionUseCase.updatePromotion(id, update)
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         @PostMapping("/promotions/{id}/activate")
         @Operation(summary = "Activate a promotion")
         public Mono<PromotionResponse> activatePromotion(@PathVariable UUID id) {
                 return promotionUseCase.activatePromotion(id)
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         @PostMapping("/promotions/{id}/pause")
         @Operation(summary = "Pause a promotion")
         public Mono<PromotionResponse> pausePromotion(@PathVariable UUID id) {
                 return promotionUseCase.pausePromotion(id)
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         @PostMapping("/promotions/{id}/redeem")
@@ -172,32 +165,5 @@ public class PromotionController {
         @Operation(summary = "Delete a promotion")
         public Mono<Void> deletePromotion(@PathVariable UUID id) {
                 return promotionUseCase.deletePromotion(id);
-        }
-
-        private PromotionResponse toResponse(Promotion promotion) {
-                return PromotionResponse.builder()
-                                .id(promotion.getId())
-                                .organizationId(promotion.getOrganizationId())
-                                .agencyId(promotion.getAgencyId())
-                                .title(promotion.getTitle())
-                                .description(promotion.getDescription())
-                                .promoType(promotion.getPromoType())
-                                .discountType(promotion.getDiscountType())
-                                .discountValue(promotion.getDiscountValue())
-                                .promoCode(promotion.getPromoCode())
-                                .imageUrl(promotion.getImageUrl())
-                                .termsConditions(promotion.getTermsConditions())
-                                .startDate(promotion.getStartDate())
-                                .endDate(promotion.getEndDate())
-                                .maxUses(promotion.getMaxUses())
-                                .currentUses(promotion.getCurrentUses())
-                                .status(promotion.getStatus())
-                                .isFeatured(promotion.getIsFeatured())
-                                .isRedeemable(promotion.canRedeem())
-                                .viewsCount(promotion.getViewsCount())
-                                .savesCount(promotion.getSavesCount())
-                                .createdAt(promotion.getCreatedAt())
-                                .updatedAt(promotion.getUpdatedAt())
-                                .build();
         }
 }

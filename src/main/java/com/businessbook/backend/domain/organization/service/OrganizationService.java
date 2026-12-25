@@ -1,24 +1,23 @@
 package com.businessbook.backend.domain.organization.service;
 
+import com.businessbook.backend.domain.actor.port.out.ActorRepository;
+import com.businessbook.backend.domain.actor.port.out.KernelActorSyncPort;
+import com.businessbook.backend.domain.contact.model.Address;
+import com.businessbook.backend.domain.contact.model.ContactInfo;
+import com.businessbook.backend.domain.contact.port.out.AddressRepository;
+import com.businessbook.backend.domain.contact.port.out.ContactInfoRepository;
 import com.businessbook.backend.domain.organization.model.Agency;
 import com.businessbook.backend.domain.organization.model.OpeningHours;
 import com.businessbook.backend.domain.organization.model.Organization;
 import com.businessbook.backend.domain.organization.port.in.AgencyUseCase;
 import com.businessbook.backend.domain.organization.port.in.CreateOrganizationUseCase;
 import com.businessbook.backend.domain.organization.port.in.GetOrganizationUseCase;
-import com.businessbook.backend.domain.organization.port.in.UpdateOrganizationUseCase;
 import com.businessbook.backend.domain.organization.port.in.SearchOrganizationsUseCase;
+import com.businessbook.backend.domain.organization.port.in.UpdateOrganizationUseCase;
 import com.businessbook.backend.domain.organization.port.out.AgencyRepository;
 import com.businessbook.backend.domain.organization.port.out.OpeningHoursRepository;
-import com.businessbook.backend.domain.actor.port.out.ActorRepository;
-import com.businessbook.backend.domain.actor.port.out.KernelActorSyncPort;
 import com.businessbook.backend.domain.organization.port.out.OrganizationMemberRepository;
 import com.businessbook.backend.domain.organization.port.out.OrganizationRepository;
-import com.businessbook.backend.domain.contact.port.out.AddressRepository;
-import com.businessbook.backend.domain.contact.port.out.ContactInfoRepository;
-import com.businessbook.backend.domain.contact.model.Address;
-import com.businessbook.backend.domain.contact.model.ContactInfo;
-
 import com.businessbook.backend.infrastructure.exception.ForbiddenException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -246,7 +245,9 @@ public class OrganizationService implements
                 .switchIfEmpty(Mono.error(new NotFoundException("Organization not found: " + id)))
                 .flatMap(org -> {
                     org.setIsVerified(true);
-                    org.setStatus("active"); // Automatically activate verified organizations
+                    if (!"suspended".equals(org.getStatus())) {
+                        org.setStatus("active");
+                    }
                     org.setVerifiedAt(Instant.now());
                     org.setUpdatedAt(Instant.now());
                     return organizationRepository.save(org);
@@ -392,7 +393,12 @@ public class OrganizationService implements
     public Flux<Organization> searchOrganizations(
             com.businessbook.backend.domain.search.model.SearchOrganizationCriteria criteria) {
         return organizationRepository.search(criteria)
-                .flatMap(this::enrichOrganization);
+                // flatMapSequential : l'ordre du classement (mise en avant, distance, note) doit être conservé
+                .flatMapSequential(this::enrichOrganization);
+    }
+
+    public Flux<Organization> findSimilar(UUID organizationId, int limit) {
+        return organizationRepository.findSimilar(organizationId, limit);
     }
 
     @Override
@@ -490,8 +496,8 @@ public class OrganizationService implements
             return Mono.just(organization);
         }
 
-        return actorRepository.findByUserId(requesterId)
-                .flatMap(actor -> memberRepository.findByOrganizationIdAndActorId(organization.getId(), actor.getId()))
+        // requesterId est déjà un identifiant d'acteur, pas d'utilisateur
+        return memberRepository.findByOrganizationIdAndActorId(organization.getId(), requesterId)
                 .filter(member -> Boolean.TRUE.equals(member.getCanEdit()) && member.isActive())
                 .map(member -> organization)
                 .switchIfEmpty(

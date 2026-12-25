@@ -15,6 +15,9 @@ public class InquiryResponse {
 
     private UUID id;
     private UUID organizationId;
+    /** Renseignés seulement dans la liste des messages envoyés. */
+    private String organizationName;
+    private String organizationSlug;
     private UUID agencyId;
     private UUID senderId;
     private String senderName;

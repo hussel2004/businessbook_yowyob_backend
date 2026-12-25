@@ -4,15 +4,12 @@ import com.businessbook.backend.adapter.in.web.dto.AwardRequest;
 import com.businessbook.backend.adapter.in.web.dto.AwardResponse;
 import com.businessbook.backend.adapter.out.persistence.organization.AwardEntity;
 import com.businessbook.backend.adapter.out.persistence.organization.AwardR2dbcRepository;
-import com.businessbook.backend.domain.actor.port.out.ActorRepository;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
-import com.businessbook.backend.infrastructure.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -30,7 +27,6 @@ import java.util.UUID;
 public class AwardController {
 
     private final AwardR2dbcRepository awardRepository;
-    private final ActorRepository actorRepository;
 
     /**
      * Get all awards for an organization.
@@ -52,13 +48,9 @@ public class AwardController {
     @Operation(summary = "Create award", description = "Create a new award for an organization")
     public Mono<AwardResponse> createAward(
             @PathVariable UUID organizationId,
-            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody AwardRequest request) {
 
-        return actorRepository.findByUserId(user.getId())
-                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found")))
-                .flatMap(actor -> {
-                    AwardEntity entity = AwardEntity.builder()
+        return awardRepository.save(AwardEntity.builder()
                             .id(UUID.randomUUID())
                             .organizationId(organizationId)
                             .name(request.name())
@@ -68,9 +60,7 @@ public class AwardController {
                             .displayOrder(request.displayOrder() != null ? request.displayOrder() : 0)
                             .createdAt(Instant.now())
                             .updatedAt(Instant.now())
-                            .build();
-                    return awardRepository.save(entity);
-                })
+                            .build())
                 .map(this::toResponse);
     }
 
@@ -83,12 +73,10 @@ public class AwardController {
     public Mono<AwardResponse> updateAward(
             @PathVariable UUID organizationId,
             @PathVariable UUID awardId,
-            @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody AwardRequest request) {
 
-        return actorRepository.findByUserId(user.getId())
-                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found")))
-                .then(awardRepository.findById(awardId))
+        return awardRepository.findById(awardId)
+                .filter(award -> organizationId.equals(award.getOrganizationId()))
                 .switchIfEmpty(Mono.error(new NotFoundException("Award not found")))
                 .flatMap(existing -> {
                     existing.setName(request.name());
@@ -113,12 +101,12 @@ public class AwardController {
     @Operation(summary = "Delete award", description = "Delete an award")
     public Mono<Void> deleteAward(
             @PathVariable UUID organizationId,
-            @PathVariable UUID awardId,
-            @AuthenticationPrincipal AuthenticatedUser user) {
+            @PathVariable UUID awardId) {
 
-        return actorRepository.findByUserId(user.getId())
-                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found")))
-                .then(awardRepository.deleteById(awardId));
+        return awardRepository.findById(awardId)
+                .filter(award -> organizationId.equals(award.getOrganizationId()))
+                .switchIfEmpty(Mono.error(new NotFoundException("Award not found")))
+                .flatMap(awardRepository::delete);
     }
 
     private AwardResponse toResponse(AwardEntity entity) {

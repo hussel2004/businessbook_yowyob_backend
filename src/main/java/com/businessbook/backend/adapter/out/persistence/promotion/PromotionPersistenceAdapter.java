@@ -70,6 +70,27 @@ public class PromotionPersistenceAdapter implements PromotionRepository {
     }
 
     @Override
+    public Flux<Promotion> findVisibleByOrganizationId(UUID organizationId, int offset, int limit) {
+        return promotionR2dbcRepository.findVisibleByOrganizationId(organizationId, offset, limit)
+                .map(promotionMapper::toDomain);
+    }
+
+    @Override
+    public Mono<Long> countVisibleByOrganizationId(UUID organizationId) {
+        return promotionR2dbcRepository.countVisibleByOrganizationId(organizationId);
+    }
+
+    @Override
+    public Flux<Promotion> findPublic(String categorie, int offset, int limit) {
+        return promotionR2dbcRepository.findPublic(categorie, offset, limit).map(promotionMapper::toDomain);
+    }
+
+    @Override
+    public Mono<Long> countPublic(String categorie) {
+        return promotionR2dbcRepository.countPublic(categorie);
+    }
+
+    @Override
     public Mono<Long> countActive() {
         return promotionR2dbcRepository.countActive();
     }

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -71,7 +72,7 @@ public class AdCampaignService {
 
         var request = new KernelPaymentService.PaymentRequest(
                 SERVICE_CODE,
-                idempotencyKey(organizationId, placement, days),
+                idempotencyKey(organizationId, draft, placement, days),
                 quote.totalPrice(),
                 BillingCatalog.CURRENCY,
                 KernelPaymentService.Provider.MYCOOLPAY,
@@ -105,7 +106,9 @@ public class AdCampaignService {
                             .createdAt(start)
                             .build();
 
-                    return advertisementRepository.save(entity)
+                    // Un double envoi du même formulaire retombe sur le même ordre : une campagne par paiement.
+                    return advertisementRepository.findFirstByPaymentOrderId(order.id())
+                            .switchIfEmpty(Mono.defer(() -> advertisementRepository.save(entity)))
                             .map(saved -> new CheckoutResult(
                                     saved, order.redirectUrl(), order.status(), quote));
                 });
@@ -145,8 +148,10 @@ public class AdCampaignService {
                         }));
     }
 
-    private String idempotencyKey(UUID organizationId, BillingCatalog.AdPlacement placement, int days) {
+    /** Le contenu fait partie de la clé : deux campagnes différentes sont deux paiements différents. */
+    private String idempotencyKey(UUID organizationId, CampaignDraft draft, BillingCatalog.AdPlacement placement, int days) {
         long slot = Instant.now().truncatedTo(ChronoUnit.HOURS).getEpochSecond();
-        return "ad-" + organizationId + "-" + placement.name() + "-" + days + "-" + slot;
+        UUID contenu = UUID.nameUUIDFromBytes(draft.toString().getBytes(StandardCharsets.UTF_8));
+        return "ad-" + organizationId + "-" + placement.name() + "-" + days + "-" + contenu + "-" + slot;
     }
 }

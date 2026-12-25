@@ -35,6 +35,9 @@ public interface ActorUseCase {
      */
     Mono<Actor> getOrCreateActor(UUID userId);
 
+    /** Garde le nom saisi à l'inscription : le kernel ne le redonne pas à la connexion. */
+    Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName);
+
     /**
      * Self-service upgrade: mark the current user's actor as a business owner
      * so they can create organizations.

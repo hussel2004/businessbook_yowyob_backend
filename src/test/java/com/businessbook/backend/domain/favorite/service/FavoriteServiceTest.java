@@ -72,9 +72,10 @@ class FavoriteServiceTest {
     @Test
     void removeFavorite_shouldDelete() {
         UUID id = UUID.randomUUID();
-        when(favoriteRepository.deleteById(id)).thenReturn(Mono.empty());
+        UUID actorId = UUID.randomUUID();
+        when(favoriteRepository.deleteByIdAndActorId(id, actorId)).thenReturn(Mono.empty());
 
-        StepVerifier.create(favoriteService.removeFavorite(id))
+        StepVerifier.create(favoriteService.removeFavorite(actorId, id))
                 .verifyComplete();
     }
 

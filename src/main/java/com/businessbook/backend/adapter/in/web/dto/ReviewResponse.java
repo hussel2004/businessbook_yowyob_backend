@@ -1,6 +1,7 @@
 package com.businessbook.backend.adapter.in.web.dto;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -25,8 +26,11 @@ public record ReviewResponse(
                 @JsonProperty("unhelpfulCount") Integer notHelpfulCount,
                 Instant createdAt,
                 Instant updatedAt,
+                UUID responseId,
                 @JsonProperty("responseContent") String responseText,
-                @JsonProperty("responseDate") Instant responseCreatedAt) {
+                @JsonProperty("responseDate") Instant responseCreatedAt,
+                /** Vote du visiteur connecté : helpful, unhelpful ou null. */
+                String userVote) {
         /**
          * Nested response details.
          */

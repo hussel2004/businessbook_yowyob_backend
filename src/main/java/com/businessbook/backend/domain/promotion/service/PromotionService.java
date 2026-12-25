@@ -153,4 +153,28 @@ public class PromotionService implements PromotionUseCase {
                 .map(Promotion::canRedeem)
                 .defaultIfEmpty(false);
     }
+
+    @Override
+    public Flux<Promotion> getPromotionsByOrganization(UUID organizationId, boolean visiblesSeulement, int page, int size) {
+        return visiblesSeulement
+                ? promotionRepository.findVisibleByOrganizationId(organizationId, page * size, size)
+                : getPromotionsByOrganization(organizationId, page, size);
+    }
+
+    @Override
+    public Mono<Long> countPromotionsByOrganization(UUID organizationId, boolean visiblesSeulement) {
+        return visiblesSeulement
+                ? promotionRepository.countVisibleByOrganizationId(organizationId)
+                : countPromotionsByOrganization(organizationId);
+    }
+
+    @Override
+    public Flux<Promotion> getPublicPromotions(String categorie, int page, int size) {
+        return promotionRepository.findPublic(categorie == null ? "" : categorie.trim(), page * size, size);
+    }
+
+    @Override
+    public Mono<Long> countPublicPromotions(String categorie) {
+        return promotionRepository.countPublic(categorie == null ? "" : categorie.trim());
+    }
 }

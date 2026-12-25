@@ -6,6 +6,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -33,10 +34,8 @@ public interface AnalyticsUseCase {
      */
     Flux<AnalyticsDaily> getDailyAnalytics(String targetType, UUID targetId, LocalDate startDate, LocalDate endDate);
 
-    /**
-     * Run daily aggregation for a specific date.
-     */
-    Mono<Void> runDailyAggregation(LocalDate date);
+    /** Compte une apparition dans les résultats de recherche pour chaque entreprise affichée. */
+    Mono<Void> countSearchAppearances(Collection<UUID> organizationIds);
 
     record TrackEventCommand(
             String targetType,

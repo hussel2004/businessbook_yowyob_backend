@@ -34,4 +34,10 @@ public interface OrganizationRepository {
     Flux<Organization> findByIds(Iterable<UUID> ids);
 
     Flux<Organization> findAll();
+
+    /** Entreprises visibles qui partagent une catégorie avec celle-ci. */
+    Flux<Organization> findSimilar(UUID organizationId, int limit);
+
+    /** Noms d'entreprises visibles contenant le texte saisi. */
+    Flux<String> suggestNames(String debut, int limit);
 }

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!--
+        Les comptes vivent dans le kernel : la table "user" est vide et sa colonne is_suspended ne
+        concernait plus personne. La suspension porte donc sur le profil local.
+    -->
+    <changeSet id="v2.0-010-actor-suspension" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="actor" columnName="suspended_at"/>
+            </not>
+        </preConditions>
+        <comment>Suspension d'un utilisateur par l'administration</comment>
+        <addColumn tableName="actor">
+            <column name="suspended_at" type="TIMESTAMP"/>
+            <column name="suspension_reason" type="TEXT"/>
+        </addColumn>
+    </changeSet>
+
+    <!--
+        advertisement.status etait NOT NULL sans valeur par defaut alors que l'application ne la remplit
+        pas (elle utilise is_active et payment_status) : toute creation de campagne echouait.
+    -->
+    <changeSet id="v2.0-010-advertisement-status-optional" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <columnExists tableName="advertisement" columnName="status"/>
+        </preConditions>
+        <comment>Le statut historique devient facultatif</comment>
+        <dropNotNullConstraint tableName="advertisement" columnName="status" columnDataType="VARCHAR(50)"/>
+        <addDefaultValue tableName="advertisement" columnName="status" defaultValue="active"/>
+    </changeSet>
+
+    <!-- Adresse verifiee par le kernel : sert aux invitations d'equipe et a l'administration, jamais publique. -->
+    <changeSet id="v2.0-010-actor-email" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="actor" columnName="email"/>
+            </not>
+        </preConditions>
+        <comment>Adresse e-mail recopiee du kernel a la connexion</comment>
+        <addColumn tableName="actor">
+            <column name="email" type="VARCHAR(255)"/>
+        </addColumn>
+        <sql>CREATE INDEX idx_actor_email ON actor (LOWER(email))</sql>
+    </changeSet>
+
+    <!--
+        Le nom saisi a l'inscription part au kernel, qui ne le redonne pas a la connexion : sans cette
+        table, tout nouvel inscrit signait ses avis d'un nom vide.
+    -->
+    <changeSet id="v2.0-010-signup-profile" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <tableExists tableName="signup_profile"/>
+            </not>
+        </preConditions>
+        <comment>Nom saisi a l'inscription, efface a la premiere connexion</comment>
+        <createTable tableName="signup_profile">
+            <column name="email" type="VARCHAR(255)">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="first_name" type="VARCHAR(100)"/>
+            <column name="last_name" type="VARCHAR(100)"/>
+            <column name="display_name" type="VARCHAR(200)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <!--
+        Un compte = un profil. Si une base contient deja des doublons, l'index n'est pas cree et sera
+        retente au demarrage suivant (CONTINUE) : l'application, elle, prend toujours le plus ancien.
+    -->
+    <changeSet id="v2.0-010-actor-user-unique" author="businessbook">
+        <preConditions onFail="CONTINUE">
+            <sqlCheck expectedResult="0">SELECT COUNT(*) FROM (SELECT user_id FROM actor WHERE user_id IS NOT NULL GROUP BY user_id HAVING COUNT(*) &gt; 1) d</sqlCheck>
+        </preConditions>
+        <comment>Deux requetes simultanees ne peuvent plus creer deux profils</comment>
+        <sql>CREATE UNIQUE INDEX uq_actor_user ON actor (user_id) WHERE user_id IS NOT NULL</sql>
+    </changeSet>
+
+</databaseChangeLog>

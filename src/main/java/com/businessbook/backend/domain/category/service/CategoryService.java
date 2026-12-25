@@ -6,7 +6,9 @@ import com.businessbook.backend.domain.category.port.in.CategoryUseCase;
 import com.businessbook.backend.domain.category.port.in.OrganizationCategoryUseCase;
 import com.businessbook.backend.domain.category.port.out.CategoryRepository;
 import com.businessbook.backend.domain.category.port.out.OrganizationCategoryRepository;
+import com.businessbook.backend.infrastructure.exception.ConflictException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
+import com.businessbook.backend.infrastructure.exception.ValidationException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,8 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.text.Normalizer;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -35,6 +40,13 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
     public Flux<BusinessCategory> getAllCategories() {
         log.debug("Fetching all categories");
         return categoryRepository.findActive();
+    }
+
+    @Override
+    public Flux<BusinessCategory> getAllCategoriesForAdmin() {
+        return categoryRepository.findAll()
+                .sort(Comparator.comparing(BusinessCategory::getDisplayOrder, Comparator.nullsLast(Integer::compareTo))
+                        .thenComparing(BusinessCategory::getName));
     }
 
     @Override
@@ -73,17 +85,46 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
     @Transactional
     public Mono<BusinessCategory> createCategory(BusinessCategory category) {
         log.info("Creating category: {}", category.getName());
+        if (category.getName() == null || category.getName().isBlank()) {
+            return Mono.error(new ValidationException("Le nom de la catégorie est obligatoire"));
+        }
         if (category.getId() == null) {
             category.setId(UUID.randomUUID());
         }
-        if (category.getCreatedAt() == null) {
-            category.setCreatedAt(Instant.now());
+        category.setSlug(slug(estVide(category.getSlug()) ? category.getName() : category.getSlug()));
+        if (estVide(category.getCode())) {
+            String code = category.getSlug().toUpperCase(Locale.ROOT).replace('-', '_');
+            category.setCode(code.substring(0, Math.min(code.length(), 50)));
         }
+        if (category.getIsActive() == null) {
+            category.setIsActive(true);
+        }
+        if (category.getDisplayOrder() == null) {
+            category.setDisplayOrder(0);
+        }
+        category.setCreatedAt(Instant.now());
         category.setUpdatedAt(Instant.now());
 
-        // Ensure slug is unique? Repository implementation usually handles unique
-        // constraint exception
-        return categoryRepository.save(category);
+        return level(category.getParentId()).flatMap(level -> {
+            category.setLevel(level);
+            return categoryRepository.save(category);
+        });
+    }
+
+    private Mono<Integer> level(UUID parentId) {
+        return parentId == null ? Mono.just(0)
+                : categoryRepository.findById(parentId)
+                        .switchIfEmpty(Mono.error(new NotFoundException("Category not found: " + parentId)))
+                        .map(parent -> (parent.getLevel() == null ? 0 : parent.getLevel()) + 1);
+    }
+
+    private static boolean estVide(String texte) {
+        return texte == null || texte.isBlank();
+    }
+
+    private static String slug(String texte) {
+        return Normalizer.normalize(texte, Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
     }
 
     @Override
@@ -93,20 +134,16 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
         return categoryRepository.findById(category.getId())
                 .switchIfEmpty(Mono.error(new NotFoundException("Category not found: " + category.getId())))
                 .flatMap(existing -> {
-                    // Map fields that can be updated
-                    // Assuming 'category' object passed in has the updated values
-                    // We might want to selectively update, but for now replace is okay
-                    // if the caller ensures creation of full object or we merge here.
-                    // Given the use case, I'll update key fields.
-                    existing.setName(category.getName());
-                    existing.setSlug(category.getSlug());
-                    existing.setDescription(category.getDescription());
-                    existing.setIcon(category.getIcon());
-                    existing.setColor(category.getColor());
-                    existing.setImageUrl(category.getImageUrl());
-                    existing.setDisplayOrder(category.getDisplayOrder());
-                    existing.setIsActive(category.getIsActive());
-                    existing.setParentId(category.getParentId());
+                    // Un champ absent de la demande garde sa valeur
+                    if (!estVide(category.getName())) existing.setName(category.getName());
+                    if (!estVide(category.getSlug())) existing.setSlug(slug(category.getSlug()));
+                    if (category.getDescription() != null) existing.setDescription(category.getDescription());
+                    if (category.getIcon() != null) existing.setIcon(category.getIcon());
+                    if (category.getColor() != null) existing.setColor(category.getColor());
+                    if (category.getImageUrl() != null) existing.setImageUrl(category.getImageUrl());
+                    if (category.getDisplayOrder() != null) existing.setDisplayOrder(category.getDisplayOrder());
+                    if (category.getIsActive() != null) existing.setIsActive(category.getIsActive());
+                    if (category.getParentId() != null) existing.setParentId(category.getParentId());
                     existing.setUpdatedAt(Instant.now());
 
                     return categoryRepository.save(existing);
@@ -117,26 +154,17 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
     @Transactional
     public Mono<Void> deleteCategory(UUID id) {
         log.info("Deleting category: {}", id);
-        return categoryRepository.delete(id);
+        return organizationCategoryRepository.countByCategoryId(id)
+                .flatMap(nombre -> nombre > 0
+                        ? Mono.<Void>error(new ConflictException("Cette catégorie est utilisée par " + nombre
+                                + " entreprise(s). Désactivez-la plutôt que de la supprimer."))
+                        : categoryRepository.delete(id));
     }
 
     @Override
     @Transactional
     public Mono<Void> syncCategoryCounts() {
-        log.info("Syncing category organization counts");
-        return categoryRepository.findAll()
-                .flatMap(category -> organizationCategoryRepository.countByCategoryId(category.getId())
-                        .flatMap(count -> {
-                            if (category.getOrganizationCount() != count.intValue()) {
-                                log.info("Updating count for category {}: {} -> {}",
-                                        category.getName(), category.getOrganizationCount(), count);
-                                category.setOrganizationCount(count.intValue());
-                                category.setUpdatedAt(Instant.now());
-                                return categoryRepository.save(category);
-                            }
-                            return Mono.just(category);
-                        }))
-                .then();
+        return categoryRepository.refreshOrganizationCounts();
     }
 
     // ============ OrganizationCategoryUseCase Implementation ============
@@ -170,10 +198,11 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
                                     .createdAt(Instant.now())
                                     .build();
 
-                            return organizationCategoryRepository.save(orgCategory)
-                                    .doOnSuccess(saved -> categoryRepository.incrementOrganizationCount(categoryId)
-                                            .subscribe());
-                        }));
+                            return organizationCategoryRepository.save(orgCategory);
+                        })
+                        .collectList()
+                        .flatMap(saved -> categoryRepository.refreshOrganizationCounts().thenReturn(saved))
+                        .flatMapIterable(saved -> saved));
     }
 
     @Override
@@ -200,8 +229,8 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
                                         .build();
 
                                 return organizationCategoryRepository.save(orgCategory)
-                                        .doOnSuccess(saved -> categoryRepository.incrementOrganizationCount(categoryId)
-                                                .subscribe());
+                                        .flatMap(saved -> categoryRepository.refreshOrganizationCounts()
+                                                .thenReturn(saved));
                             });
                 }))
                 .cast(OrganizationCategory.class);
@@ -213,7 +242,7 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
         log.info("Removing category {} from organization {}", categoryId, organizationId);
 
         return organizationCategoryRepository.deleteByOrganizationIdAndCategoryId(organizationId, categoryId)
-                .then(categoryRepository.decrementOrganizationCount(categoryId));
+                .then(categoryRepository.refreshOrganizationCounts());
     }
 
     @Override

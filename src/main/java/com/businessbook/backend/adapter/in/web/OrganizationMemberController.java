@@ -1,88 +1,80 @@
 package com.businessbook.backend.adapter.in.web;
 
-import com.businessbook.backend.adapter.in.web.dto.*;
-import com.businessbook.backend.domain.organization.model.OrganizationMember;
+import com.businessbook.backend.adapter.in.web.dto.InviteMemberRequest;
+import com.businessbook.backend.adapter.in.web.dto.UpdateMemberRoleRequest;
+import com.businessbook.backend.application.notification.Notifier;
+import com.businessbook.backend.application.team.TeamQueries;
+import com.businessbook.backend.domain.notification.model.Notification;
+import com.businessbook.backend.domain.organization.port.in.GetOrganizationUseCase;
 import com.businessbook.backend.domain.organization.port.in.OrganizationMemberUseCase;
-import com.businessbook.backend.infrastructure.security.SecurityContextUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.util.UUID;
 
+/** Équipe d'une entreprise. Les droits sont vérifiés en amont par OrganizationAccessFilter. */
 @RestController
 @RequestMapping("/api/organizations/{organizationId}/members")
 @RequiredArgsConstructor
-@Tag(name = "Organization Members", description = "Manage organization team members")
+@Tag(name = "Members", description = "Organization team")
 public class OrganizationMemberController {
 
     private final OrganizationMemberUseCase memberUseCase;
-    private final SecurityContextUtils securityContextUtils;
+    private final GetOrganizationUseCase organizations;
+    private final TeamQueries teamQueries;
+    private final Notifier notifier;
 
     @GetMapping
-    @Operation(summary = "List members")
-    public Flux<OrganizationMemberResponse> getMembers(@PathVariable UUID organizationId) {
-        return memberUseCase.getMembers(organizationId)
-                .map(this::toResponse);
+    @Operation(summary = "List members, owner first")
+    public Flux<TeamQueries.Membre> getMembers(@PathVariable UUID organizationId) {
+        return teamQueries.membres(organizationId);
     }
 
     @PostMapping("/invite")
-    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Invite member")
-    public Mono<OrganizationMemberResponse> inviteMember(
+    @Operation(summary = "Invite someone who already has an account")
+    public Mono<TeamQueries.Membre> inviteMember(
             @PathVariable UUID organizationId,
-            @RequestBody InviteMemberRequest request) {
-        return securityContextUtils.getCurrentUserId()
-                .flatMap(userId -> {
-                    var command = new OrganizationMemberUseCase.InviteMemberCommand(
-                            request.email(), request.role(), request.agencyId(), userId);
-                    return memberUseCase.inviteMember(organizationId, command);
-                })
-                .map(this::toResponse);
+            @Valid @RequestBody InviteMemberRequest request) {
+        return organizations.getById(organizationId)
+                .flatMap(org -> memberUseCase.inviteMember(organizationId, request.email(), request.role())
+                        .flatMap(member -> notifier.acteur(member.getActorId(), "/organizations", new Notifier.Message(
+                                        Notification.TYPE_MEMBER_INVITED,
+                                        org.getLongName() + " vous invite à rejoindre son équipe",
+                                        null, "organization_member", member.getId()))
+                                .then(teamQueries.membre(organizationId, member.getId()))));
     }
 
     @PutMapping("/{memberId}")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Update member role")
-    public Mono<OrganizationMemberResponse> updateMember(
+    @Operation(summary = "Change a member's role")
+    public Mono<TeamQueries.Membre> updateMember(
             @PathVariable UUID organizationId,
             @PathVariable UUID memberId,
-            @RequestBody UpdateMemberRoleRequest request) {
-        return securityContextUtils.getCurrentUserId()
-                .flatMap(userId -> {
-                    var command = new OrganizationMemberUseCase.UpdateMemberCommand(
-                            request.role(), request.agencyId(), userId);
-                    return memberUseCase.updateMember(organizationId, memberId, command);
-                })
-                .map(this::toResponse);
+            @Valid @RequestBody UpdateMemberRoleRequest request) {
+        return memberUseCase.updateMember(organizationId, memberId, request.role())
+                .then(teamQueries.membre(organizationId, memberId));
     }
 
     @DeleteMapping("/{memberId}")
-    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Remove member")
+    @Operation(summary = "Remove a member or cancel an invitation")
     public Mono<Void> removeMember(
             @PathVariable UUID organizationId,
             @PathVariable UUID memberId) {
         return memberUseCase.removeMember(organizationId, memberId);
-    }
-
-    private OrganizationMemberResponse toResponse(OrganizationMember member) {
-        return new OrganizationMemberResponse(
-                member.getId(),
-                member.getOrganizationId(),
-                null, // userId not directly available in member model, normally fetched via join
-                null, // agencyId not in base member model? check if needed
-                member.getRole(),
-                member.getStatus(),
-                null, // invitedEmail
-                member.getJoinedAt(),
-                member.getInvitedAt());
     }
 }

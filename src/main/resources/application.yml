@@ -12,9 +12,9 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
-    url: jdbc:postgresql://localhost:5433/businessbook?characterEncoding=UTF-8
-    user: "businessbook"
-    password: "businessbook"
+    url: ${DB_JDBC_URL:jdbc:postgresql://localhost:5433/businessbook?characterEncoding=UTF-8}
+    user: ${DB_USERNAME:businessbook}
+    password: ${DB_PASSWORD:businessbook}
     drop-first: false
     default-schema: public
     liquibase-schema: public
@@ -88,6 +88,11 @@ kernel:
 
 # Application-specific settings
 app:
+  # Requêtes permises par minute et par adresse IP
+  rate-limit:
+    api: ${RATE_LIMIT_API:600}
+    search: ${RATE_LIMIT_SEARCH:120}
+    login: ${RATE_LIMIT_LOGIN:30}
   security:
     max-login-attempts: 5
     lockout-duration-minutes: 30

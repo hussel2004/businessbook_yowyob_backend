@@ -3,7 +3,8 @@ spring:
     name: businessbook-backend-test
 
   r2dbc:
-    url: r2dbc:postgresql://localhost:5433/businessbook
+    # Base réservée aux tests : ils y écrivent, elle ne doit pas être celle de développement
+    url: ${TEST_DB_URL:r2dbc:postgresql://localhost:5433/businessbook_test}
     username: businessbook
     password: businessbook
     pool:
@@ -15,7 +16,7 @@ spring:
   liquibase:
     enabled: true
     change-log: classpath:db/changelog/db.changelog-master.xml
-    url: jdbc:postgresql://localhost:5433/businessbook
+    url: ${TEST_DB_JDBC_URL:jdbc:postgresql://localhost:5433/businessbook_test}
     user: businessbook
     password: businessbook
     drop-first: false 
@@ -41,12 +42,17 @@ spring:
     username: test
     password: test
 
+# Aucun kernel pendant les tests : les synchronisations échouent aussitôt et l'annuaire doit continuer
+kernel:
+  base-url: http://localhost:1
+
 app:
+  # Les tests envoient des centaines de requêtes depuis la même adresse
+  rate-limit:
+    api: 1000000
+    search: 1000000
+    login: 1000000
   security:
-    jwt:
-      secret: "YmQ5ZjEyMzQ1Njc4OTBhYmNkZWYwMTIzNDU2Nzg5MGFiY2RlZjAxMjM0NTY3ODkwYWJjZGVmMDEyMzQ1Njc4OQ=="
-      access-token-expiration-ms: 3600000
-      refresh-token-expiration-ms: 604800000
     max-login-attempts: 5
     lockout-duration-minutes: 30
   upload:

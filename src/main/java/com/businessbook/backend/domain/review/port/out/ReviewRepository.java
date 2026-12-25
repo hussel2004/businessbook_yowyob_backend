@@ -45,6 +45,11 @@ public interface ReviewRepository {
     /**
      * Save a review.
      */
+    /** Avis non supprimés, y compris signalés ou en attente ; {@code status} null = tous. */
+    Flux<Review> findForOwner(String reviewableType, UUID reviewableId, String status, int offset, int limit);
+
+    Mono<Long> countForOwner(String reviewableType, UUID reviewableId, String status);
+
     Mono<Review> save(Review review);
 
     /**

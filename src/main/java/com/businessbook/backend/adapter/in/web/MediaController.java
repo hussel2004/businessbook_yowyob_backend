@@ -3,7 +3,10 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.MediaResponse;
 import com.businessbook.backend.domain.media.model.Media;
 import com.businessbook.backend.domain.media.port.in.MediaUseCase;
-import com.businessbook.backend.infrastructure.security.SecurityContextUtils;
+import com.businessbook.backend.domain.organization.model.Agency;
+import com.businessbook.backend.domain.organization.port.in.AgencyUseCase;
+import com.businessbook.backend.infrastructure.security.CurrentActor;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,9 @@ import java.util.UUID;
 public class MediaController {
 
         private final MediaUseCase mediaUseCase;
+        private final CurrentActor currentActor;
+        private final OrganizationAccess organizationAccess;
+        private final AgencyUseCase agencyUseCase;
 
         private final com.businessbook.backend.infrastructure.storage.FileUploadService fileUploadService;
 
@@ -64,7 +70,7 @@ public class MediaController {
 
                                         Boolean isCover = Boolean.parseBoolean(isCoverStr);
 
-                                        return SecurityContextUtils.getActorId()
+                                        return currentActor.requireId()
                                                         .flatMap(actorId -> fileUploadService
                                                                         .store(filePart, "organizations/"
                                                                                         + organizationId + "/media")
@@ -141,7 +147,12 @@ public class MediaController {
                         @RequestParam String type,
                         @RequestParam UUID ownerId,
                         @RequestBody List<UUID> orderedIds) {
-                return mediaUseCase.reorderMedia(type, ownerId, orderedIds);
+                // L'entreprise n'est pas dans l'URL : la garde centrale ne peut pas la vérifier.
+                Mono<UUID> entreprise = "agency".equalsIgnoreCase(type)
+                                ? agencyUseCase.getAgencyById(ownerId).map(Agency::getOrganizationId)
+                                : Mono.just(ownerId);
+                return entreprise.flatMap(id -> organizationAccess.exiger(id, OrganizationAccess.Droit.EDITER))
+                                .then(mediaUseCase.reorderMedia(type, ownerId, orderedIds));
         }
 
         @DeleteMapping("/media/{id}")

@@ -3,6 +3,7 @@ package com.businessbook.backend.adapter.out.persistence.actor;
 import com.businessbook.backend.domain.actor.model.Actor;
 import com.businessbook.backend.domain.actor.port.out.ActorRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -18,6 +19,7 @@ public class ActorPersistenceAdapter implements ActorRepository {
 
     private final ActorR2dbcRepository actorRepository;
     private final ActorMapper actorMapper;
+    private final DatabaseClient databaseClient;
 
     @Override
     public Mono<Actor> findById(UUID id) {
@@ -29,6 +31,37 @@ public class ActorPersistenceAdapter implements ActorRepository {
     public Mono<Actor> findByUserId(UUID userId) {
         return actorRepository.findByUserId(userId)
                 .map(actorMapper::toDomain);
+    }
+
+    @Override
+    public Mono<Actor> findByEmail(String email) {
+        return actorRepository.findByEmail(email.trim())
+                .map(actorMapper::toDomain);
+    }
+
+    @Override
+    public Mono<Void> rememberSignUp(String email, SignUpNames names) {
+        return databaseClient.sql("""
+                        INSERT INTO signup_profile (email, first_name, last_name, display_name)
+                        VALUES (LOWER(:email), NULLIF(:prenom, ''), NULLIF(:nom, ''), NULLIF(:affichage, ''))
+                        ON CONFLICT (email) DO UPDATE SET first_name = EXCLUDED.first_name,
+                            last_name = EXCLUDED.last_name, display_name = EXCLUDED.display_name""")
+                .bind("email", email.trim()).bind("prenom", texte(names.firstName()))
+                .bind("nom", texte(names.lastName())).bind("affichage", texte(names.displayName()))
+                .then();
+    }
+
+    @Override
+    public Mono<SignUpNames> takeSignUpNames(String email) {
+        return databaseClient.sql("DELETE FROM signup_profile WHERE email = LOWER(:email) RETURNING first_name, last_name, display_name")
+                .bind("email", email.trim())
+                .map(r -> new SignUpNames(r.get("first_name", String.class), r.get("last_name", String.class),
+                        r.get("display_name", String.class)))
+                .one();
+    }
+
+    private static String texte(String valeur) {
+        return valeur == null ? "" : valeur.trim();
     }
 
     @Override

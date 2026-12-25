@@ -23,6 +23,15 @@ public interface PromotionRepository {
 
     Flux<Promotion> findFeatured(int limit);
 
+    Flux<Promotion> findVisibleByOrganizationId(UUID organizationId, int offset, int limit);
+
+    Mono<Long> countVisibleByOrganizationId(UUID organizationId);
+
+    /** Promotions en cours des entreprises visibles ; catégorie vide = toutes. */
+    Flux<Promotion> findPublic(String categorie, int offset, int limit);
+
+    Mono<Long> countPublic(String categorie);
+
     Mono<Long> countActive();
 
     Mono<Long> countByOrganizationId(UUID organizationId);

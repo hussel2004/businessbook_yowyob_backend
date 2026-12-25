@@ -16,11 +16,11 @@ public interface VerificationDocumentR2dbcRepository extends R2dbcRepository<Ver
 
     Flux<VerificationDocumentEntity> findByOrganizationId(UUID organizationId);
 
-    @Query("SELECT * FROM verification_document WHERE status = :status " +
-            "ORDER BY created_at ASC LIMIT :limit OFFSET :offset")
+    @Query("SELECT * FROM verification_document WHERE (:status = '' OR status = :status) " +
+            "ORDER BY (status = 'pending') DESC, created_at LIMIT :limit OFFSET :offset")
     Flux<VerificationDocumentEntity> findByStatus(String status, int offset, int limit);
 
-    @Query("SELECT COUNT(*) FROM verification_document WHERE status = :status")
+    @Query("SELECT COUNT(*) FROM verification_document WHERE (:status = '' OR status = :status)")
     Mono<Long> countByStatus(String status);
 
     @Query("SELECT EXISTS(SELECT 1 FROM verification_document WHERE organization_id = :organizationId AND status = 'approved')")

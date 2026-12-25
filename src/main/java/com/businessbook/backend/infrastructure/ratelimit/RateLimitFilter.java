@@ -3,7 +3,9 @@ package com.businessbook.backend.infrastructure.ratelimit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -11,6 +13,7 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
 /**
@@ -39,8 +42,9 @@ public class RateLimitFilter implements WebFilter {
 
         String clientId = getClientIdentifier(exchange);
 
-        // Apply stricter rate limiting for login endpoints
-        if (path.contains("/auth/login") || path.contains("/auth/register")) {
+        // Connexion, inscription, mot de passe oublié
+        if (path.startsWith("/api/auth/") && HttpMethod.POST.equals(exchange.getRequest().getMethod())
+                && !path.equals("/api/auth/logout")) {
             return rateLimitService.checkLoginRateLimit(clientId)
                     .flatMap(result -> handleRateLimitResult(exchange, chain, result));
         }
@@ -68,7 +72,10 @@ public class RateLimitFilter implements WebFilter {
         if (!result.allowed()) {
             exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
             exchange.getResponse().getHeaders().add(RATE_LIMIT_RETRY_AFTER_HEADER, "60");
-            return exchange.getResponse().setComplete();
+            exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
+            return exchange.getResponse().writeWith(Mono.fromSupplier(() -> exchange.getResponse().bufferFactory()
+                    .wrap("{\"status\":429,\"message\":\"Trop de requêtes. Réessayez dans une minute.\"}"
+                            .getBytes(StandardCharsets.UTF_8))));
         }
 
         return chain.filter(exchange);

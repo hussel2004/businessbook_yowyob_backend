@@ -1,5 +1,7 @@
 package com.businessbook.backend.adapter.in.web;
 
+import com.businessbook.backend.application.notification.Notifier;
+import com.businessbook.backend.domain.notification.model.Notification;
 import com.businessbook.backend.domain.suggestion.model.Suggestion;
 import com.businessbook.backend.domain.suggestion.port.in.SuggestionUseCase;
 import io.swagger.v3.oas.annotations.Operation;
@@ -28,6 +30,7 @@ import java.util.UUID;
 public class SuggestionController {
 
     private final SuggestionUseCase suggestionUseCase;
+    private final Notifier notifier;
 
     // ---- Request / Response DTOs ----
 
@@ -67,6 +70,9 @@ public class SuggestionController {
                 .content(request.content())
                 .build();
         return suggestionUseCase.createSuggestion(suggestion)
+                .flatMap(saved -> notifier.entreprise(organizationId, "/suggestions", new Notifier.Message(
+                        Notification.TYPE_SUGGESTION_RECEIVED, "Nouvelle suggestion de " + saved.getSenderName(),
+                        null, "suggestion", saved.getId())).thenReturn(saved))
                 .map(this::toResponse);
     }
 

@@ -95,6 +95,16 @@ public class OrganizationPersistenceAdapter implements OrganizationRepository {
         return repository.countSearch(criteria);
     }
 
+    @Override
+    public Flux<Organization> findSimilar(UUID organizationId, int limit) {
+        return repository.findSimilar(organizationId, limit);
+    }
+
+    @Override
+    public Flux<String> suggestNames(String debut, int limit) {
+        return repository.suggestNames(debut, limit);
+    }
+
     private Mono<Organization> enrichWithCategories(OrganizationEntity entity) {
         Organization domain = mapper.toDomain(entity);
         return databaseClient.sql(

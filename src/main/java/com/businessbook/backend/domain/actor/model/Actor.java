@@ -28,6 +28,9 @@ public class Actor {
     private String lastName;
     private String bio;
 
+    /** Adresse vérifiée par le kernel. Privée : ne jamais la mettre dans une réponse publique. */
+    private String email;
+
     // Avatar
     private String avatarUrl;
     private String avatarThumbnailUrl;

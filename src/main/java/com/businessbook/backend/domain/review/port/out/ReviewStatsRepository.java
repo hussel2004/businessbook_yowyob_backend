@@ -31,7 +31,7 @@ public interface ReviewStatsRepository {
     Mono<Void> deleteByReviewableTypeAndReviewableId(String reviewableType, UUID reviewableId);
 
     /**
-     * Upsert stats - create if not exists, update if exists.
+     * Recompte les avis publiés. Appelé après chaque changement : les statistiques ne peuvent pas dériver.
      */
-    Mono<ReviewStats> upsert(String reviewableType, UUID reviewableId, Short rating, boolean increment);
+    Mono<ReviewStats> refresh(String reviewableType, UUID reviewableId);
 }

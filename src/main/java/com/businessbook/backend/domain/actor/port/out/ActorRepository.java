@@ -14,6 +14,17 @@ public interface ActorRepository {
 
     Mono<Actor> findByUserId(UUID userId);
 
+    Mono<Actor> findByEmail(String email);
+
+    /** Nom saisi à l'inscription, gardé jusqu'à la première connexion. */
+    record SignUpNames(String firstName, String lastName, String displayName) {
+    }
+
+    Mono<Void> rememberSignUp(String email, SignUpNames names);
+
+    /** Rend le nom saisi à l'inscription et l'oublie. */
+    Mono<SignUpNames> takeSignUpNames(String email);
+
     Mono<Actor> save(Actor actor);
 
     Mono<Actor> update(Actor actor);

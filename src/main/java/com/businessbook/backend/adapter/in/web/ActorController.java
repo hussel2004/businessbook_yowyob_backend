@@ -34,7 +34,7 @@ public class ActorController {
     @GetMapping("/me")
     @Operation(summary = "Get my profile", description = "Get the current authenticated user's actor profile")
     public Mono<ActorResponse> getMyProfile(@AuthenticationPrincipal AuthenticatedUser user) {
-        return actorService.getMyProfile(user.getId())
+        return actorService.getOrCreateActor(user.getId())
                 .map(this::toResponse);
     }
 
@@ -57,7 +57,8 @@ public class ActorController {
                 .languagePreference(request.languagePreference())
                 .timezone(request.timezone())
                 .build();
-        return actorService.updateMyProfile(user.getId(), update)
+        return actorService.getOrCreateActor(user.getId())
+                .then(actorService.updateMyProfile(user.getId(), update))
                 .map(this::toResponse);
     }
 
@@ -92,7 +93,8 @@ public class ActorController {
     public Mono<ActorResponse> updateAvatar(
             @AuthenticationPrincipal AuthenticatedUser user,
             @Valid @RequestBody UploadAvatarRequest request) {
-        return actorService.updateAvatar(user.getId(), request.avatarUrl(), request.thumbnailUrl())
+        return actorService.getOrCreateActor(user.getId())
+                .then(actorService.updateAvatar(user.getId(), request.avatarUrl(), request.thumbnailUrl()))
                 .map(this::toResponse);
     }
 

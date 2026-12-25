@@ -5,6 +5,7 @@ import com.businessbook.backend.adapter.in.web.dto.ServiceResponse;
 import com.businessbook.backend.adapter.in.web.dto.UpdateServiceRequest;
 import com.businessbook.backend.domain.service.model.Service;
 import com.businessbook.backend.domain.service.port.in.ServiceUseCase;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -23,13 +24,17 @@ import java.util.UUID;
 public class ServiceController {
 
         private final ServiceUseCase serviceUseCase;
+        private final OrganizationAccess organizationAccess;
 
         // --- Organization Services ---
 
         @GetMapping("/organizations/{organizationId}/services")
         @Operation(summary = "List organization services")
         public Flux<ServiceResponse> getOrganizationServices(@PathVariable UUID organizationId) {
-                return serviceUseCase.getServicesByOrganization(organizationId)
+                // Un service désactivé reste modifiable par l'entreprise mais n'est plus proposé au public.
+                return organizationAccess.peutGerer(organizationId)
+                                .flatMapMany(gere -> serviceUseCase.getServicesByOrganization(organizationId)
+                                                .filter(service -> gere || !Boolean.FALSE.equals(service.getIsActive())))
                                 .map(this::toResponse);
         }
 

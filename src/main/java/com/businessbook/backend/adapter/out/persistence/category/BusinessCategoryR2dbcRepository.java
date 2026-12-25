@@ -31,10 +31,13 @@ public interface BusinessCategoryR2dbcRepository extends ReactiveCrudRepository<
     Flux<BusinessCategoryEntity> findActiveOrderByLevelAndDisplayOrder();
 
     @Modifying
-    @Query("UPDATE business_category SET organization_count = organization_count + 1 WHERE id = :categoryId")
-    Mono<Void> incrementOrganizationCount(UUID categoryId);
-
-    @Modifying
-    @Query("UPDATE business_category SET organization_count = GREATEST(0, organization_count - 1) WHERE id = :categoryId")
-    Mono<Void> decrementOrganizationCount(UUID categoryId);
+    @Query("""
+            UPDATE business_category c SET organization_count = x.nombre
+            FROM (SELECT bc.id, COUNT(o.id) AS nombre FROM business_category bc
+                  LEFT JOIN organization_category oc ON oc.category_id = bc.id
+                  LEFT JOIN organization o ON o.id = oc.organization_id AND o.deleted_at IS NULL
+                       AND COALESCE(o.status, 'pending') <> 'suspended'
+                  GROUP BY bc.id) x
+            WHERE c.id = x.id AND c.organization_count IS DISTINCT FROM x.nombre""")
+    Mono<Void> refreshOrganizationCounts();
 }

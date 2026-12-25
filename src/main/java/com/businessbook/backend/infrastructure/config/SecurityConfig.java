@@ -1,6 +1,9 @@
 package com.businessbook.backend.infrastructure.config;
 
 import com.businessbook.backend.infrastructure.security.JwtAuthenticationFilter;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
+import com.businessbook.backend.infrastructure.security.OrganizationAccessFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -8,6 +11,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
@@ -30,6 +34,9 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final OrganizationAccess organizationAccess;
+    private final DatabaseClient databaseClient;
+    private final ObjectMapper objectMapper;
 
     @Value("${app.cors.allowed-origins:https://businessbookr.vercel.app,http://localhost:3000}")
     private String allowedOrigins;
@@ -52,6 +59,20 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/uploads/kernel/**").permitAll()
                         .pathMatchers("/actuator/health").permitAll()
                         .pathMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/webjars/**").permitAll()
+                        // Lectures réservées à l'entreprise : à déclarer avant la lecture publique
+                        // générale. La propriété elle-même est vérifiée par OrganizationAccessFilter.
+                        .pathMatchers(HttpMethod.GET,
+                                "/api/organizations/my",
+                                "/api/organizations/*/inquiries/**",
+                                "/api/organizations/*/suggestions/**",
+                                "/api/organizations/*/verification",
+                                "/api/organizations/*/members",
+                                "/api/organizations/*/ads",
+                                "/api/organizations/*/boost",
+                                "/api/organizations/*/reviews/manage",
+                                "/api/organizations/*/reviews/check",
+                                "/api/organizations/*/orders/**",
+                                "/api/organizations/*/activity/manage/**").authenticated()
                         // Lecture publique
                         .pathMatchers(HttpMethod.GET, "/api/organizations/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/categories/**").permitAll()
@@ -60,14 +81,18 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.GET, "/api/promotions/**").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/agencies/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/organizations/*/suggestions").permitAll()
-                        .pathMatchers(HttpMethod.POST, "/api/search/reindex").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/posts/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/services/*").permitAll()
+                        // Mesure d'audience : un visiteur anonyme compte aussi
+                        .pathMatchers(HttpMethod.POST, "/api/analytics/view", "/api/analytics/click/*").permitAll()
                         // YowYob Search crawler
                         .pathMatchers(HttpMethod.GET, "/api/businessbook/search/documents").permitAll()
                         // Endpoints authentifiés (token kernel requis)
-                        .pathMatchers("/api/organizations/my").authenticated()
                         .pathMatchers("/api/uploads/signature").authenticated()
                         .anyExchange().authenticated())
                 .addFilterAt(jwtAuthenticationFilter, SecurityWebFiltersOrder.AUTHENTICATION)
+                .addFilterAfter(new OrganizationAccessFilter(organizationAccess, databaseClient, objectMapper),
+                        SecurityWebFiltersOrder.AUTHORIZATION)
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((exchange, e) ->
                                 Mono.fromRunnable(() ->

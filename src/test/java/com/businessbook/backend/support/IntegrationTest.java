@@ -1,0 +1,139 @@
+package com.businessbook.backend.support;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import reactor.core.publisher.Mono;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+
+/**
+ * Application complète sur une vraie base PostgreSQL ({@code businessbook_test}). Seule la vérification
+ * de signature du jeton est remplacée : les tests n'ont pas de kernel.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureWebTestClient(timeout = "PT60S")
+@ActiveProfiles("test")
+public abstract class IntegrationTest {
+
+    protected static final String ADMIN = "ROLE_BUSINESSBOOK_PLATFORM_ADMIN";
+
+    @MockBean
+    private ReactiveJwtDecoder kernelJwtDecoder;
+
+    @Autowired
+    private WebTestClient http;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    protected DatabaseClient db;
+
+    public record Compte(UUID id, String jeton) {
+    }
+
+    public record Reponse(int statut, JsonNode corps) {
+        public Reponse attendre(int attendu) {
+            assertThat(statut).as("réponse %s", corps).isEqualTo(attendu);
+            return this;
+        }
+
+        public UUID id() {
+            return UUID.fromString(corps.get("id").asText());
+        }
+    }
+
+    /** Nouvel utilisateur, tel que le kernel le décrirait dans son jeton. */
+    protected Compte compte(String... permissions) {
+        UUID id = UUID.randomUUID();
+        String jeton = "jeton-" + id;
+        when(kernelJwtDecoder.decode(jeton)).thenReturn(Mono.just(Jwt.withTokenValue(jeton)
+                .header("alg", "RS256")
+                .subject(id.toString())
+                .claim("tid", UUID.randomUUID().toString())
+                .claim("permissions", List.of(permissions))
+                .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(900))
+                .build()));
+        return new Compte(id, jeton);
+    }
+
+    /** Utilisateur devenu commerçant : le seul à pouvoir créer une entreprise. */
+    protected Compte commercant() {
+        Compte compte = compte();
+        post(compte, "/api/actors/me/become-business-owner", null).attendre(200);
+        return compte;
+    }
+
+    protected Reponse get(Compte compte, String uri) {
+        return appeler(compte, HttpMethod.GET, uri, null);
+    }
+
+    protected Reponse post(Compte compte, String uri, Object corps) {
+        return appeler(compte, HttpMethod.POST, uri, corps);
+    }
+
+    protected Reponse put(Compte compte, String uri, Object corps) {
+        return appeler(compte, HttpMethod.PUT, uri, corps);
+    }
+
+    protected Reponse delete(Compte compte, String uri) {
+        return appeler(compte, HttpMethod.DELETE, uri, null);
+    }
+
+    private Reponse appeler(Compte compte, HttpMethod methode, String uri, Object corps) {
+        WebTestClient.RequestBodySpec requete = http.method(methode).uri(uri);
+        if (compte != null) {
+            requete.header("Authorization", "Bearer " + compte.jeton());
+        }
+        if (corps != null) {
+            requete.contentType(MediaType.APPLICATION_JSON).bodyValue(corps);
+        }
+        var resultat = requete.exchange().expectBody().returnResult();
+        byte[] contenu = resultat.getResponseBody();
+        try {
+            return new Reponse(resultat.getStatus().value(), contenu == null || contenu.length == 0
+                    ? objectMapper.nullNode() : objectMapper.readTree(contenu));
+        } catch (IOException e) {
+            throw new AssertionError("Réponse illisible de " + uri, e);
+        }
+    }
+
+    /** Entreprise créée par la vraie route, donc avec son propriétaire. */
+    protected UUID entreprise(Compte proprietaire, String nom) {
+        return post(proprietaire, "/api/organizations", Map.of("longName", nom)).attendre(201).id();
+    }
+
+    /** Agence avec adresse : c'est elle qui donne sa ville et sa position à l'entreprise. */
+    protected void agence(Compte proprietaire, UUID entreprise, String ville, double latitude, double longitude) {
+        post(proprietaire, "/api/organizations/" + entreprise + "/agencies", Map.of(
+                "name", "Agence de " + ville, "agencyType", "office", "isHeadquarters", true,
+                "address", Map.of("streetLine1", "Rue du test", "city", ville,
+                        "latitude", latitude, "longitude", longitude))).attendre(201);
+    }
+
+    protected Compte administrateur() {
+        return compte(ADMIN, "BUSINESSBOOK_PLATFORM_ADMIN");
+    }
+
+    protected UUID acteur(Compte compte) {
+        return UUID.fromString(get(compte, "/api/auth/me").attendre(200).corps().get("actorId").asText());
+    }
+}

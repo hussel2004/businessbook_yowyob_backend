@@ -18,6 +18,8 @@ public class SearchOrganizationCriteria {
     private Double radiusKm;
     private Boolean isVerified;
     private Boolean isFeatured;
+    /** relevance (défaut), rating, name ou newest */
+    private String sort;
 
     // Pagination
     @Builder.Default

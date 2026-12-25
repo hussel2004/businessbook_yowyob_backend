@@ -1,9 +1,9 @@
 package com.businessbook.backend.adapter.in.web;
 
+import com.businessbook.backend.adapter.in.web.support.WebLinks;
 import com.businessbook.backend.adapter.out.persistence.advertisement.AdvertisementEntity;
 import com.businessbook.backend.adapter.out.persistence.advertisement.AdvertisementR2dbcRepository;
 import com.businessbook.backend.application.billing.AdCampaignService;
-import com.businessbook.backend.domain.advertisement.model.AdType;
 import com.businessbook.backend.domain.billing.BillingCatalog;
 import com.businessbook.backend.infrastructure.kernel.KernelPaymentService;
 import lombok.RequiredArgsConstructor;
@@ -75,34 +75,6 @@ public class AdvertisementController {
     }
 
     /**
-     * Create a new advertisement (requires Business Booster subscription)
-     */
-    @PostMapping("/organizations/{orgId}/ads")
-    public Mono<AdResponse> createAd(@PathVariable UUID orgId, @RequestBody CreateAdRequest request) {
-        // TODO(payment-api): vérifier le paiement de la campagne quand l'API de paiement sera branchée
-        String adType = request.adType() != null ? request.adType() : "POPUP";
-        AdvertisementEntity entity = AdvertisementEntity.builder()
-                .organizationId(orgId)
-                .title(request.title())
-                .description(request.description())
-                .imageUrl(request.imageUrl())
-                .targetUrl(request.targetUrl())
-                .adType(adType)
-                // Le rendu public interroge par slot (findActiveAdsBySlot) — on aligne slot sur l'emplacement choisi
-                .slot(adType)
-                .startDate(request.startDate() != null ? request.startDate() : Instant.now())
-                .endDate(request.endDate())
-                .isActive(true)
-                .impressions(0L)
-                .clicks(0L)
-                .createdAt(Instant.now())
-                .build();
-
-        return advertisementRepository.save(entity)
-                .map(this::toResponse);
-    }
-
-    /**
      * Lance une campagne payante : calcule le montant côté serveur, initie l'encaissement et crée
      * la campagne en attente. Elle ne sera diffusée qu'une fois le paiement confirmé.
      * POST /api/organizations/{orgId}/ads/checkout
@@ -128,7 +100,7 @@ public class AdvertisementController {
         }
 
         var draft = new AdCampaignService.CampaignDraft(
-                request.title(), request.description(), request.imageUrl(), request.targetUrl());
+                request.title(), request.description(), request.imageUrl(), WebLinks.site(request.targetUrl()));
 
         return adCampaignService
                 .checkout(orgId, draft, placement, request.days(), method, request.payerReference())
@@ -177,11 +149,14 @@ public class AdvertisementController {
                     if (request.imageUrl() != null)
                         ad.setImageUrl(request.imageUrl());
                     if (request.targetUrl() != null)
-                        ad.setTargetUrl(request.targetUrl());
-                    if (request.isActive() != null)
+                        ad.setTargetUrl(WebLinks.site(request.targetUrl()));
+                    if (request.isActive() != null) {
+                        // Mettre en pause est libre ; relancer suppose une campagne payée
+                        if (request.isActive() && !KernelPaymentService.Status.SUCCESS.name().equals(ad.getPaymentStatus())) {
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette campagne n'est pas payée");
+                        }
                         ad.setIsActive(request.isActive());
-                    if (request.endDate() != null)
-                        ad.setEndDate(request.endDate());
+                    }
                     ad.setUpdatedAt(Instant.now());
                     return ad;
                 })
@@ -198,8 +173,7 @@ public class AdvertisementController {
     public Mono<ResponseEntity<Void>> deleteAd(@PathVariable UUID orgId, @PathVariable UUID adId) {
         return advertisementRepository.findById(adId)
                 .filter(ad -> ad.getOrganizationId().equals(orgId))
-                .flatMap(ad -> advertisementRepository.delete(ad))
-                .then(Mono.just(ResponseEntity.ok().<Void>build()))
+                .flatMap(ad -> advertisementRepository.delete(ad).thenReturn(ResponseEntity.noContent().<Void>build()))
                 .defaultIfEmpty(ResponseEntity.notFound().build());
     }
 
@@ -215,6 +189,7 @@ public class AdvertisementController {
                 entity.getStartDate(),
                 entity.getEndDate(),
                 entity.getIsActive(),
+                entity.getPaymentStatus(),
                 entity.getImpressions(),
                 entity.getClicks());
     }
@@ -240,23 +215,12 @@ public class AdvertisementController {
             String currency) {
     }
 
-    public record CreateAdRequest(
-            String title,
-            String description,
-            String imageUrl,
-            String targetUrl,
-            String adType,
-            Instant startDate,
-            Instant endDate) {
-    }
-
     public record UpdateAdRequest(
             String title,
             String description,
             String imageUrl,
             String targetUrl,
-            Boolean isActive,
-            Instant endDate) {
+            Boolean isActive) {
     }
 
     public record AdResponse(
@@ -270,6 +234,7 @@ public class AdvertisementController {
             Instant startDate,
             Instant endDate,
             Boolean isActive,
+            String paymentStatus,
             Long impressions,
             Long clicks) {
     }

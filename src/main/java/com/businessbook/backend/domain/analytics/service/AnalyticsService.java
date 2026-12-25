@@ -7,13 +7,12 @@ import com.businessbook.backend.domain.analytics.port.out.AnalyticsRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Instant;
 import java.time.LocalDate;
-
+import java.util.Collection;
 import java.util.UUID;
 
 /**
@@ -109,18 +108,8 @@ public class AnalyticsService implements AnalyticsUseCase {
     }
 
     @Override
-    @Transactional
-    public Mono<Void> runDailyAggregation(LocalDate date) {
-        log.info("Running daily aggregation for date: {}", date);
-
-        // Instant dayStart = date.atStartOfDay(ZoneOffset.UTC).toInstant();
-        // Instant dayEnd = date.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
-
-        // This is a simplified aggregation - in production you'd want to batch by
-        // target
-        // For now, we'll rely on the persistence adapter to handle upsert logic
-        // The actual aggregation would query distinct targets and aggregate per target
-
-        return Mono.empty(); // Placeholder - will be implemented with scheduled job
+    public Mono<Void> countSearchAppearances(Collection<UUID> organizationIds) {
+        return organizationIds.isEmpty() ? Mono.empty()
+                : analyticsRepository.countSearchAppearances(organizationIds);
     }
 }

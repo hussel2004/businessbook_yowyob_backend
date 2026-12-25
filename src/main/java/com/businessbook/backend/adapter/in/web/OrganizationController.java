@@ -1,24 +1,26 @@
 package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.in.web.dto.*;
-import com.businessbook.backend.domain.actor.port.out.ActorRepository;
+import com.businessbook.backend.adapter.in.web.support.OrganizationPresenter;
+import com.businessbook.backend.adapter.in.web.support.WebLinks;
+import com.businessbook.backend.application.team.TeamQueries;
 import com.businessbook.backend.domain.category.service.CategoryService;
+import com.businessbook.backend.domain.contact.model.Address;
+import com.businessbook.backend.domain.contact.model.ContactInfo;
 import com.businessbook.backend.domain.organization.model.Agency;
 import com.businessbook.backend.domain.organization.model.OpeningHours;
 import com.businessbook.backend.domain.organization.model.Organization;
-import com.businessbook.backend.domain.contact.model.Address;
-import com.businessbook.backend.domain.contact.model.ContactInfo;
 import com.businessbook.backend.domain.organization.service.OrganizationService;
 import com.businessbook.backend.infrastructure.exception.ForbiddenException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
-import com.businessbook.backend.infrastructure.security.AuthenticatedUser;
+import com.businessbook.backend.infrastructure.security.CurrentActor;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -37,9 +39,11 @@ import java.util.UUID;
 public class OrganizationController {
 
         private final OrganizationService organizationService;
-        private final com.businessbook.backend.domain.search.port.in.SearchUseCase searchUseCase;
+        private final OrganizationPresenter presenter;
+        private final OrganizationAccess organizationAccess;
         private final CategoryService categoryService;
-        private final ActorRepository actorRepository;
+        private final CurrentActor currentActor;
+        private final TeamQueries teamQueries;
 
         // ==================== Organization CRUD ====================
 
@@ -51,11 +55,9 @@ public class OrganizationController {
         @ResponseStatus(HttpStatus.CREATED)
         @Operation(summary = "Create organization", description = "Create a new organization")
         public Mono<OrganizationResponse> createOrganization(
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @Valid @RequestBody CreateOrganizationRequest request) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> {
                                         // hasBusinessKernelRole() volontairement exclu : le kernel accorde
                                         // organizations:write à TOUT propriétaire de tenant dès l'inscription
@@ -97,7 +99,7 @@ public class OrganizationController {
                                         }
                                         return Mono.just(createdOrg);
                                 })
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         /**
@@ -108,7 +110,8 @@ public class OrganizationController {
         @Operation(summary = "Get organization by ID", description = "Get an organization by its ID")
         public Mono<OrganizationResponse> getOrganizationById(@PathVariable UUID id) {
                 return organizationService.getById(id)
-                                .map(this::toResponse);
+                                .flatMap(this::masquerSiSuspendue)
+                                .flatMap(presenter::present);
         }
 
         /**
@@ -119,7 +122,8 @@ public class OrganizationController {
         @Operation(summary = "Get organization by slug", description = "Get an organization by its slug")
         public Mono<OrganizationResponse> getOrganizationBySlug(@PathVariable String slug) {
                 return organizationService.getBySlug(slug)
-                                .map(this::toResponse);
+                                .flatMap(this::masquerSiSuspendue)
+                                .flatMap(presenter::present);
         }
 
         /**
@@ -131,27 +135,22 @@ public class OrganizationController {
         public Flux<OrganizationResponse> getSimilarOrganizations(
                         @PathVariable UUID id,
                         @RequestParam(defaultValue = "3") int limit) {
-                return searchUseCase.findSimilarOrganizations(id, limit)
-                                .map(this::toResponseFromDoc);
+                return presenter.present(organizationService.findSimilar(id, Math.min(Math.max(limit, 1), 12)));
         }
 
         /**
-         * Get organizations owned by current user.
+         * Entreprises que je possède, puis celles dont j'ai rejoint l'équipe.
          * GET /api/organizations/my
          */
         @GetMapping("/my")
-        @Operation(summary = "Get my organizations", description = "Get all organizations owned by the current user")
-        public Flux<OrganizationResponse> getMyOrganizations(@AuthenticationPrincipal AuthenticatedUser user) {
-                if (user == null) {
-                        return Flux.error(new ForbiddenException("Not authenticated"));
-                }
-                log.info("Requesting my organizations for user: {}", user.getId());
-                return actorRepository.findByUserId(user.getId())
-                                .doOnNext(actor -> log.info("Found actor {} for user {}", actor.getId(), user.getId()))
-                                .flatMapMany(actor -> organizationService.getByOwnerId(actor.getId()))
-                                .doOnNext(org -> log.info("Found organization {} for actor {}", org.getId(),
-                                                org.getOwnerId()))
-                                .map(this::toResponse);
+        @Operation(summary = "Get my organizations", description = "Owned first, then those whose team I joined")
+        public Flux<OrganizationResponse> getMyOrganizations() {
+                return currentActor.require()
+                                .flatMapMany(actor -> teamQueries.appartenances(actor.getId()))
+                                .collectList()
+                                .flatMapMany(mes -> presenter.present(Flux.fromIterable(mes)
+                                                .concatMap(m -> organizationService.getById(m.organizationId())))
+                                                .zipWithIterable(mes, (org, m) -> org.withViewerRole(m.role())));
         }
 
         /**
@@ -162,11 +161,9 @@ public class OrganizationController {
         @Operation(summary = "Update organization", description = "Update an existing organization")
         public Mono<OrganizationResponse> updateOrganization(
                         @PathVariable UUID id,
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @Valid @RequestBody UpdateOrganizationRequest request) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> {
                                         Organization update = mapFromUpdateRequest(request);
                                         return organizationService.updateOrganization(id, actor.getId(), update);
@@ -194,7 +191,7 @@ public class OrganizationController {
                                         }
                                         return Mono.just(updatedOrg);
                                 })
-                                .map(this::toResponse);
+                                .flatMap(presenter::present);
         }
 
         /**
@@ -205,12 +202,11 @@ public class OrganizationController {
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete organization", description = "Soft delete an organization")
         public Mono<Void> deleteOrganization(
-                        @PathVariable UUID id,
-                        @AuthenticationPrincipal AuthenticatedUser user) {
+                        @PathVariable UUID id) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
-                                .flatMap(actor -> organizationService.deleteOrganization(id, actor.getId()));
+                return currentActor.require()
+                                .flatMap(actor -> organizationService.deleteOrganization(id, actor.getId()))
+                                .then(categoryService.syncCategoryCounts());
         }
 
         /**
@@ -221,11 +217,9 @@ public class OrganizationController {
         @Operation(summary = "Set organization category", description = "Set the primary category for an organization")
         public Mono<Void> setOrganizationCategory(
                         @PathVariable UUID id,
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @RequestBody SetCategoryRequest request) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> organizationService.getById(id))
                                 .flatMap(org -> categoryService
                                                 .setCategories(id, java.util.List.of(request.categoryId()),
@@ -255,11 +249,9 @@ public class OrganizationController {
         @Operation(summary = "Create agency", description = "Create a new agency for an organization")
         public Mono<AgencyResponse> createAgency(
                         @PathVariable UUID id,
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @Valid @RequestBody CreateAgencyRequest request) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> {
                                         Agency agency = mapFromCreateAgencyRequest(request);
                                         return organizationService.createAgency(id, actor.getId(), agency);
@@ -286,11 +278,9 @@ public class OrganizationController {
         @Operation(summary = "Update agency", description = "Update an existing agency")
         public Mono<AgencyResponse> updateAgency(
                         @PathVariable UUID agencyId,
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @Valid @RequestBody UpdateAgencyRequest request) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> {
                                         Agency update = mapFromUpdateAgencyRequest(request);
                                         return organizationService.updateAgency(agencyId, actor.getId(), update);
@@ -306,11 +296,9 @@ public class OrganizationController {
         @ResponseStatus(HttpStatus.NO_CONTENT)
         @Operation(summary = "Delete agency", description = "Soft delete an agency")
         public Mono<Void> deleteAgency(
-                        @PathVariable UUID agencyId,
-                        @AuthenticationPrincipal AuthenticatedUser user) {
+                        @PathVariable UUID agencyId) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMap(actor -> organizationService.deleteAgency(agencyId, actor.getId()));
         }
 
@@ -335,11 +323,9 @@ public class OrganizationController {
         @Operation(summary = "Set opening hours", description = "Set all opening hours for an agency (replaces existing)")
         public Flux<OpeningHoursResponse> setOpeningHours(
                         @PathVariable UUID agencyId,
-                        @AuthenticationPrincipal AuthenticatedUser user,
                         @Valid @RequestBody List<OpeningHoursRequest> requests) {
 
-                return actorRepository.findByUserId(user.getId())
-                                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user")))
+                return currentActor.require()
                                 .flatMapMany(actor -> {
                                         List<OpeningHours> hours = requests.stream()
                                                         .map(this::mapFromOpeningHoursRequest)
@@ -350,6 +336,17 @@ public class OrganizationController {
         }
 
         // ==================== Helper Methods ====================
+
+        /** Une entreprise suspendue n'existe plus pour le public ; son équipe et l'administration la voient encore. */
+        private Mono<Organization> masquerSiSuspendue(Organization org) {
+                if (!"suspended".equals(org.getStatus())) {
+                        return Mono.just(org);
+                }
+                return organizationAccess.peutGerer(org.getId())
+                                .filter(Boolean::booleanValue)
+                                .switchIfEmpty(Mono.error(new NotFoundException("Organization not found: " + org.getSlug())))
+                                .thenReturn(org);
+        }
 
         private Organization mapFromCreateRequest(CreateOrganizationRequest request) {
                 // Address is no longer handled at Organization level, only at Branch level
@@ -372,7 +369,7 @@ public class OrganizationController {
                                 .employeeCountRange(request.employeeCountRange())
                                 .annualRevenueRange(request.annualRevenueRange())
                                 .capital(request.capital())
-                                .websiteUrl(request.websiteUrl())
+                                .websiteUrl(WebLinks.site(request.websiteUrl()))
                                 .spokenLanguages(request.spokenLanguages())
                                 .acceptedPaymentMethods(request.acceptedPaymentMethods())
                                 .keywords(request.keywords())
@@ -402,57 +399,13 @@ public class OrganizationController {
                                 .employeeCountRange(request.employeeCountRange())
                                 .annualRevenueRange(request.annualRevenueRange())
                                 .capital(request.capital())
-                                .websiteUrl(request.websiteUrl())
+                                .websiteUrl(WebLinks.site(request.websiteUrl()))
                                 .spokenLanguages(request.spokenLanguages())
                                 .acceptedPaymentMethods(request.acceptedPaymentMethods())
                                 .keywords(request.keywords())
                                 .keywords(request.keywords())
                                 .contacts(contacts)
                                 .build();
-        }
-
-        private OrganizationResponse toResponse(Organization org) {
-                // AddressResponse addressResponse = org.getAddress() != null ?
-                // toAddressResponse(org.getAddress()) : null;
-                List<ContactInfoResponse> contactResponses = org.getContacts() != null
-                                ? org.getContacts().stream().map(this::toContactResponse).toList()
-                                : java.util.Collections.emptyList();
-
-                return new OrganizationResponse(
-                                org.getId(),
-                                org.getOwnerId(),
-                                org.getCode(),
-                                org.getLongName(),
-                                org.getShortName(),
-                                org.getSlug(),
-                                org.getTagline(),
-                                org.getDescription(),
-                                org.getLogoUrl(),
-                                org.getLogoThumbnailUrl(),
-                                org.getCoverImageUrl(),
-                                org.getLegalForm(),
-                                org.getRegistrationNumber(),
-                                org.getTaxNumber(),
-                                org.getYearFounded(),
-                                org.getEmployeeCountRange(),
-                                org.getAnnualRevenueRange(),
-                                org.getCapital(),
-                                org.getWebsiteUrl(),
-                                org.getSpokenLanguages(),
-                                org.getAcceptedPaymentMethods(),
-                                org.getStatus(),
-                                org.getIsVerified(),
-                                org.getVerifiedAt(),
-                                org.getIsFeatured(),
-                                org.getFeaturedUntil(),
-                                org.getKeywords(),
-                                org.getCategoryIds() != null && !org.getCategoryIds().isEmpty()
-                                                ? org.getCategoryIds().get(0)
-                                                : null,
-                                org.getProfileCompletionPct(),
-                                org.getCreatedAt(),
-                                org.getUpdatedAt(),
-                                contactResponses);
         }
 
         private Agency mapFromCreateAgencyRequest(CreateAgencyRequest request) {
@@ -548,44 +501,6 @@ public class OrganizationController {
                                 hours.getOpensAt2(),
                                 hours.getClosesAt2(),
                                 hours.getNotes());
-        }
-
-        private OrganizationResponse toResponseFromDoc(
-                        com.businessbook.backend.adapter.out.search.document.OrganizationDocument doc) {
-                return new OrganizationResponse(
-                                UUID.fromString(doc.getId()),
-                                null, // ownerId
-                                null, // code
-                                doc.getLongName(),
-                                doc.getShortName(),
-                                doc.getSlug(),
-                                doc.getTagline(),
-                                doc.getDescription(),
-                                doc.getLogoUrl(), // logoUrl
-                                doc.getLogoUrl(), // thumbnail (reuse)
-                                null, // cover
-                                null, // legal
-                                null, // reg
-                                null, // tax
-                                null, // year
-                                null, // employees
-                                null, // revenue
-                                null, // capital
-                                null, // website
-                                null, // langs
-                                null, // payment
-                                "active", // status (assumed from search)
-                                doc.getIsVerified(),
-                                null, // verifiedAt
-                                doc.getIsFeatured(),
-                                null, // featuredUntil
-                                null, // keywords
-                                null, // primary category id (not available in doc easily without lookup)
-                                0, // completion
-                                null, // created
-                                null, // updated
-                                null // contacts
-                );
         }
 
         // Helpers for Address and Contact mapping

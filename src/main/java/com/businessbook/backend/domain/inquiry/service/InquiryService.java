@@ -45,6 +45,11 @@ public class InquiryService implements InquiryUseCase {
     }
 
     @Override
+    public Flux<Inquiry> getInquiriesBySender(UUID senderId, int page, int size) {
+        return inquiryRepository.findBySenderId(senderId, page * size, size);
+    }
+
+    @Override
     public Mono<Long> countByOrganization(UUID organizationId, String status) {
         return inquiryRepository.countByOrganizationId(organizationId, status);
     }

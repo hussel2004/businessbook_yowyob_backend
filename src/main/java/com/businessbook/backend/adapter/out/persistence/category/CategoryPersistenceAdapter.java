@@ -70,12 +70,7 @@ public class CategoryPersistenceAdapter implements CategoryRepository {
     }
 
     @Override
-    public Mono<Void> incrementOrganizationCount(UUID categoryId) {
-        return repository.incrementOrganizationCount(categoryId);
-    }
-
-    @Override
-    public Mono<Void> decrementOrganizationCount(UUID categoryId) {
-        return repository.decrementOrganizationCount(categoryId);
+    public Mono<Void> refreshOrganizationCounts() {
+        return repository.refreshOrganizationCounts();
     }
 }

@@ -3,10 +3,13 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.InquiryResponse;
 import com.businessbook.backend.adapter.in.web.dto.ReplyInquiryRequest;
 import com.businessbook.backend.adapter.in.web.dto.SendInquiryRequest;
+import com.businessbook.backend.application.notification.Notifier;
 import com.businessbook.backend.domain.inquiry.model.Inquiry;
 import com.businessbook.backend.domain.inquiry.port.in.InquiryUseCase;
-import com.businessbook.backend.domain.actor.port.out.ActorRepository;
-import com.businessbook.backend.infrastructure.security.SecurityContextUtils;
+import com.businessbook.backend.domain.notification.model.Notification;
+import com.businessbook.backend.domain.organization.model.Organization;
+import com.businessbook.backend.domain.organization.port.out.OrganizationRepository;
+import com.businessbook.backend.infrastructure.security.CurrentActor;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -28,7 +31,9 @@ import java.util.UUID;
 public class InquiryController {
 
         private final InquiryUseCase inquiryUseCase;
-        private final ActorRepository actorRepository;
+        private final OrganizationRepository organizationRepository;
+        private final CurrentActor currentActor;
+        private final Notifier notifier;
 
         @PostMapping("/organizations/{organizationId}/inquiries")
         @ResponseStatus(HttpStatus.CREATED)
@@ -36,22 +41,11 @@ public class InquiryController {
         public Mono<InquiryResponse> sendInquiry(
                         @PathVariable UUID organizationId,
                         @Valid @RequestBody SendInquiryRequest request) {
-                return SecurityContextUtils.getActorId()
-                                .flatMap(userId -> actorRepository.findByUserId(userId)
-                                                .map(actor -> Inquiry.builder()
-                                                                .organizationId(organizationId)
-                                                                .agencyId(request.getAgencyId())
-                                                                .senderId(actor.getId())
-                                                                .senderName(request.getName())
-                                                                .senderEmail(request.getEmail())
-                                                                .senderPhone(request.getPhone())
-                                                                .subject(request.getSubject())
-                                                                .message(request.getMessage())
-                                                                .inquiryType(request.getInquiryType())
-                                                                .build()))
-                                .switchIfEmpty(Mono.just(Inquiry.builder()
+                return currentActor.requireId()
+                                .flatMap(actorId -> inquiryUseCase.createInquiry(Inquiry.builder()
                                                 .organizationId(organizationId)
                                                 .agencyId(request.getAgencyId())
+                                                .senderId(actorId)
                                                 .senderName(request.getName())
                                                 .senderEmail(request.getEmail())
                                                 .senderPhone(request.getPhone())
@@ -59,7 +53,10 @@ public class InquiryController {
                                                 .message(request.getMessage())
                                                 .inquiryType(request.getInquiryType())
                                                 .build()))
-                                .flatMap(inquiryUseCase::createInquiry)
+                                .flatMap(inquiry -> notifier.entreprise(organizationId, "/inquiries", new Notifier.Message(
+                                                Notification.TYPE_INQUIRY_RECEIVED,
+                                                "Nouveau message de " + inquiry.getSenderName(),
+                                                inquiry.getSubject(), "inquiry", inquiry.getId())).thenReturn(inquiry))
                                 .map(this::toResponse);
         }
 
@@ -79,6 +76,29 @@ public class InquiryController {
         public Mono<java.util.Map<String, Long>> getUnreadInquiriesCount(@PathVariable UUID organizationId) {
                 return inquiryUseCase.countByOrganization(organizationId, Inquiry.STATUS_NEW)
                                 .map(count -> java.util.Collections.singletonMap("count", count));
+        }
+
+        /** Côté client : ce que j'ai écrit aux entreprises, avec leurs réponses. */
+        @GetMapping("/inquiries/sent")
+        @Operation(summary = "List the inquiries I sent, with their replies")
+        public Flux<InquiryResponse> getSentInquiries(
+                        @RequestParam(defaultValue = "0") int page,
+                        @RequestParam(defaultValue = "20") int size) {
+                return currentActor.find()
+                                .flatMapMany(actor -> inquiryUseCase.getInquiriesBySender(actor.getId(), page, size))
+                                .collectList()
+                                .flatMapMany(envoyes -> organizationRepository
+                                                .findByIds(envoyes.stream().map(Inquiry::getOrganizationId).distinct().toList())
+                                                .collectMap(Organization::getId)
+                                                .flatMapIterable(entreprises -> envoyes.stream().map(inquiry -> {
+                                                        InquiryResponse response = toResponse(inquiry);
+                                                        Organization org = entreprises.get(inquiry.getOrganizationId());
+                                                        if (org != null) {
+                                                                response.setOrganizationName(org.getLongName());
+                                                                response.setOrganizationSlug(org.getSlug());
+                                                        }
+                                                        return response;
+                                                }).toList()));
         }
 
         @GetMapping("/inquiries/{id}")
@@ -101,6 +121,10 @@ public class InquiryController {
                         @PathVariable UUID id,
                         @Valid @RequestBody ReplyInquiryRequest request) {
                 return inquiryUseCase.replyToInquiry(id, request.getReplyMessage())
+                                .flatMap(inquiry -> notifier.acteur(inquiry.getSenderId(), "/inquiries", new Notifier.Message(
+                                                Notification.TYPE_INQUIRY_REPLIED,
+                                                "Réponse à votre message « " + inquiry.getSubject() + " »",
+                                                inquiry.getReplyMessage(), "inquiry", id)).thenReturn(inquiry))
                                 .map(this::toResponse);
         }
 
