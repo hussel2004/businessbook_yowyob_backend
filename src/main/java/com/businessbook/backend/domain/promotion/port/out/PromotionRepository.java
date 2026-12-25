@@ -15,7 +15,7 @@ public interface PromotionRepository {
 
     Mono<Promotion> findById(UUID id);
 
-    Mono<Promotion> findByPromoCode(String promoCode);
+    Flux<Promotion> findByPromoCode(String promoCode);
 
     Flux<Promotion> findByOrganizationId(UUID organizationId, int offset, int limit);
 

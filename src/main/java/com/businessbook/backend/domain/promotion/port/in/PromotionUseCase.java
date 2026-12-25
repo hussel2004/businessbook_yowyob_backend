@@ -41,7 +41,8 @@ public interface PromotionUseCase {
 
     Mono<Promotion> pausePromotion(UUID id);
 
-    Mono<Boolean> redeemPromotion(UUID id, String promoCode);
+    /** L'entreprise compte une utilisation, jusqu'à la limite qu'elle a fixée. */
+    Mono<Promotion> countUse(UUID id);
 
     Mono<Void> deletePromotion(UUID id);
 

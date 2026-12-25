@@ -3,11 +3,11 @@ package com.businessbook.backend.adapter.in.web;
 import com.businessbook.backend.adapter.in.web.dto.CreatePromotionRequest;
 import com.businessbook.backend.adapter.in.web.dto.PageResponse;
 import com.businessbook.backend.adapter.in.web.dto.PromotionResponse;
-import com.businessbook.backend.adapter.in.web.dto.RedeemPromotionRequest;
 import com.businessbook.backend.adapter.in.web.dto.UpdatePromotionRequest;
 import com.businessbook.backend.adapter.in.web.support.PromotionPresenter;
 import com.businessbook.backend.domain.promotion.model.Promotion;
 import com.businessbook.backend.domain.promotion.port.in.PromotionUseCase;
+import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -105,7 +105,11 @@ public class PromotionController {
         @GetMapping("/promotions/{id}")
         @Operation(summary = "Get a promotion by ID")
         public Mono<PromotionResponse> getPromotionById(@PathVariable UUID id) {
+                // Un brouillon ou une promotion en pause n'existe que pour l'entreprise.
                 return promotionUseCase.getPromotionById(id)
+                                .filterWhen(promo -> promo.isActive() ? Mono.just(true)
+                                                : organizationAccess.peutGerer(promo.getOrganizationId()))
+                                .switchIfEmpty(Mono.error(() -> new NotFoundException("Promotion introuvable")))
                                 .flatMap(presenter::present);
         }
 
@@ -126,7 +130,6 @@ public class PromotionController {
                                 .startDate(request.getStartDate())
                                 .endDate(request.getEndDate())
                                 .maxUses(request.getMaxUses())
-                                .isFeatured(request.getIsFeatured())
                                 .build();
                 return promotionUseCase.updatePromotion(id, update)
                                 .flatMap(presenter::present);
@@ -147,11 +150,10 @@ public class PromotionController {
         }
 
         @PostMapping("/promotions/{id}/redeem")
-        @Operation(summary = "Redeem a promotion")
-        public Mono<Boolean> redeemPromotion(
-                        @PathVariable UUID id,
-                        @Valid @RequestBody RedeemPromotionRequest request) {
-                return promotionUseCase.redeemPromotion(id, request.getPromoCode());
+        @Operation(summary = "Count one use of a promotion (business only)")
+        public Mono<PromotionResponse> countUse(@PathVariable UUID id) {
+                return promotionUseCase.countUse(id)
+                                .flatMap(presenter::present);
         }
 
         @GetMapping("/promotions/validate")

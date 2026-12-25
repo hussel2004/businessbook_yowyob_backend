@@ -23,5 +23,8 @@ public interface VerificationDocumentRepository {
 
     Mono<Boolean> existsApprovedByOrganizationId(UUID organizationId);
 
+    /** Entreprise dont ce fichier est une pièce de vérification ; vide pour tout autre fichier. */
+    Mono<UUID> findOrganizationByFile(String fileUrl);
+
     Mono<Void> deleteById(UUID id);
 }

@@ -2,6 +2,7 @@ package com.businessbook.backend.adapter.in.web.support;
 
 import com.businessbook.backend.adapter.in.web.dto.AddressResponse;
 import com.businessbook.backend.adapter.in.web.dto.AgencySearchResponse;
+import com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql;
 import com.businessbook.backend.domain.organization.model.Organization;
 import com.businessbook.backend.domain.organization.port.out.OrganizationRepository;
 import com.businessbook.backend.domain.search.model.SearchOrganizationCriteria;
@@ -38,7 +39,9 @@ public class AgencyMapSearch {
                    ad.state_province, ad.postal_code, ad.po_box, ad.country_code, ad.latitude, ad.longitude, ad.landmark,
                    ad.directions, rs.average_rating, COALESCE(rs.total_reviews, 0) AS total_reviews,
                    (SELECT bc.name FROM organization_category oc JOIN business_category bc ON bc.id = oc.category_id
-                    WHERE oc.organization_id = o.id ORDER BY oc.is_primary DESC NULLS LAST, oc.display_order LIMIT 1) AS category_name
+                    WHERE oc.organization_id = o.id ORDER BY oc.is_primary DESC NULLS LAST, oc.display_order LIMIT 1) AS category_name,
+                   """ + OrganizationSql.EN_LIGNE + """
+                    AS en_ligne
             FROM agency a
             JOIN organization o ON o.id = a.organization_id
             JOIN LATERAL (SELECT * FROM address x WHERE x.addressable_id = a.id AND LOWER(x.addressable_type) = 'agency'
@@ -57,7 +60,7 @@ public class AgencyMapSearch {
     private final DatabaseClient databaseClient;
 
     public record Critere(String texte, String categorie, String ville, BigDecimal latitude, BigDecimal longitude,
-                          double rayonKm, int page, int taille) {
+                          double rayonKm, Boolean verifiees, Boolean enLigne, int page, int taille) {
         boolean autourDunPoint() {
             return latitude != null && longitude != null;
         }
@@ -66,6 +69,7 @@ public class AgencyMapSearch {
     public Flux<AgencySearchResponse> chercher(Critere critere) {
         SearchOrganizationCriteria entreprises = SearchOrganizationCriteria.builder()
                 .query(critere.texte()).categoryId(critere.categorie())
+                .isVerified(critere.verifiees()).acceptsOrders(critere.enLigne())
                 .page(0).size(ENTREPRISES_MAX).build();
         return organizationRepository.search(entreprises)
                 .map(Organization::getId).collectList()
@@ -84,8 +88,8 @@ public class AgencyMapSearch {
             parametres.put("rayon", critere.rayonKm());
             tri = DISTANCE_KM;
         } else if (StringUtils.hasText(critere.ville())) {
-            sql.append(" AND LOWER(ad.city) = LOWER(:ville)");
-            parametres.put("ville", critere.ville().trim());
+            sql.append(" AND ").append(OrganizationSql.sansAccent("ad.city")).append(" = :ville");
+            parametres.put("ville", OrganizationSql.normaliser(critere.ville()));
         }
         sql.append(" ORDER BY ").append(tri).append(" LIMIT :taille OFFSET :decalage");
         parametres.put("taille", critere.taille());
@@ -112,6 +116,7 @@ public class AgencyMapSearch {
                 r.get("slug", String.class), r.get("agency_type", String.class), r.get("is_headquarters", Boolean.class),
                 logo != null ? logo : r.get("org_logo", String.class), r.get("cover_image_url", String.class),
                 adresse, ville, latitude, longitude, r.get("category_name", String.class),
-                r.get("average_rating", BigDecimal.class), r.get("total_reviews", Integer.class));
+                r.get("average_rating", BigDecimal.class), r.get("total_reviews", Integer.class),
+                r.get("en_ligne", Boolean.class));
     }
 }

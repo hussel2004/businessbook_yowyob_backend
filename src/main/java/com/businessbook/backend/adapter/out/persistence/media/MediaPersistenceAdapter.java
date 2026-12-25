@@ -66,7 +66,12 @@ public class MediaPersistenceAdapter implements MediaRepository {
     }
 
     @Override
-    public Mono<Void> updateDisplayOrder(UUID id, int displayOrder) {
-        return mediaR2dbcRepository.updateDisplayOrder(id, displayOrder);
+    public Mono<Void> updateDisplayOrder(UUID id, String mediableType, UUID mediableId, int displayOrder) {
+        return mediaR2dbcRepository.updateDisplayOrder(id, mediableType, mediableId, displayOrder);
+    }
+
+    @Override
+    public Mono<Integer> nextDisplayOrder(String mediableType, UUID mediableId) {
+        return mediaR2dbcRepository.nextDisplayOrder(mediableType, mediableId);
     }
 }

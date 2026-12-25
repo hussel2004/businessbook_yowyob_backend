@@ -84,7 +84,6 @@ public class OrganizationAccessFilter implements WebFilter {
             // Administration de la plateforme
             regle(TOUT, "/api/admin/**", Cible.ADMIN),
             regle(ECRITURE, "/api/search/reindex", Cible.ADMIN),
-            regle(Set.of(DELETE), "/api/uploads/{category}/{filename}", Cible.ADMIN),
 
             // Actions ouvertes à un client sur l'entreprise d'un autre
             regle(Set.of(POST), "/api/organizations/{id}/reviews", Cible.LIBRE),
@@ -93,7 +92,6 @@ public class OrganizationAccessFilter implements WebFilter {
             regle(Set.of(POST), "/api/organizations/{id}/suggestions", Cible.LIBRE),
             regle(Set.of(POST), "/api/organizations/{id}/orders", Cible.LIBRE),
             regle(Set.of(POST, DELETE), "/api/posts/{id}/like", Cible.LIBRE),
-            regle(Set.of(POST), "/api/promotions/{id}/redeem", Cible.LIBRE),
 
             // Agences (elles vivent sous /organizations/agencies/{id})
             regle(ECRITURE, "/api/organizations/agencies/{id}/**", Cible.AGENCE),

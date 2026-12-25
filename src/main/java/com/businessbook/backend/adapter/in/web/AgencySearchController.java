@@ -33,9 +33,11 @@ public class AgencySearchController {
             @RequestParam(required = false) BigDecimal lat,
             @RequestParam(required = false) BigDecimal lon,
             @RequestParam(required = false, defaultValue = "10.0") Double radius,
+            @RequestParam(required = false) Boolean verified,
+            @RequestParam(required = false) Boolean online,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        return agencyMapSearch.chercher(new AgencyMapSearch.Critere(q, category, city, lat, lon, radius,
+        return agencyMapSearch.chercher(new AgencyMapSearch.Critere(q, category, city, lat, lon, radius, verified, online,
                 Math.max(page, 0), Math.min(Math.max(size, 1), 200)));
     }
 }

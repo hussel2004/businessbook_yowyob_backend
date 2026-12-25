@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Le type de compte choisi a l'inscription etait oublie : un commercant arrivait en simple visiteur et ne
+        pouvait pas inscrire son entreprise.
+    -->
+    <changeSet id="v2.0-012-signup-account-type" author="businessbook">
+        <preConditions onFail="MARK_RAN">
+            <not>
+                <columnExists tableName="signup_profile" columnName="account_type"/>
+            </not>
+        </preConditions>
+        <addColumn tableName="signup_profile">
+            <column name="account_type" type="VARCHAR(20)"/>
+        </addColumn>
+    </changeSet>
+
+</databaseChangeLog>

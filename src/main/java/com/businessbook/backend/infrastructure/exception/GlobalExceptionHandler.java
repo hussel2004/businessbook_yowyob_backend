@@ -1,6 +1,7 @@
 package com.businessbook.backend.infrastructure.exception;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -84,6 +85,18 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(apiError, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(DataBufferLimitException.class)
+    public ResponseEntity<ApiError> handleTooLarge(DataBufferLimitException ex, ServerWebExchange exchange) {
+        ApiError apiError = ApiError.builder()
+                .timestamp(Instant.now())
+                .status(HttpStatus.PAYLOAD_TOO_LARGE.value())
+                .error("FILE_TOO_LARGE")
+                .message("Fichier trop lourd : 10 Mo au maximum.")
+                .path(exchange.getRequest().getPath().value())
+                .build();
+        return new ResponseEntity<>(apiError, HttpStatus.PAYLOAD_TOO_LARGE);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiError> handleResponseStatusException(ResponseStatusException ex, ServerWebExchange exchange) {
         log.warn("Kernel/upstream error {}: {}", ex.getStatusCode(), ex.getReason());
@@ -135,7 +148,7 @@ public class GlobalExceptionHandler {
                 .timestamp(Instant.now())
                 .status(HttpStatus.BAD_REQUEST.value())
                 .error("DATA_INTEGRITY_VIOLATION")
-                .message("Invalid reference or constraint violation: " + ex.getMostSpecificCause().getMessage())
+                .message("Cette opération n'est pas possible avec ces informations.")
                 .path(exchange.getRequest().getPath().value())
                 .build();
         return new ResponseEntity<>(apiError, HttpStatus.BAD_REQUEST);

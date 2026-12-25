@@ -14,5 +14,4 @@ public class UpdatePostRequest {
     private String excerpt;
     private String coverImageUrl;
     private Boolean isPinned;
-    private Boolean isFeatured;
 }

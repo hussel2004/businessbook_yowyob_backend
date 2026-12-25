@@ -15,6 +15,5 @@ public record CategoryResponse(
         String imageUrl,
         Integer level,
         Integer organizationCount,
-        Boolean hasChildren,
         List<CategoryResponse> children) {
 }

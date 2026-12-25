@@ -2,6 +2,7 @@ package com.businessbook.backend.adapter.out.persistence.actor;
 
 import com.businessbook.backend.domain.actor.model.Actor;
 import com.businessbook.backend.domain.actor.port.out.ActorRepository;
+import com.businessbook.backend.domain.user.model.AccountType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.stereotype.Component;
@@ -40,23 +41,25 @@ public class ActorPersistenceAdapter implements ActorRepository {
     }
 
     @Override
-    public Mono<Void> rememberSignUp(String email, SignUpNames names) {
+    public Mono<Void> rememberSignUp(String email, SignUp signUp) {
         return databaseClient.sql("""
-                        INSERT INTO signup_profile (email, first_name, last_name, display_name)
-                        VALUES (LOWER(:email), NULLIF(:prenom, ''), NULLIF(:nom, ''), NULLIF(:affichage, ''))
-                        ON CONFLICT (email) DO UPDATE SET first_name = EXCLUDED.first_name,
-                            last_name = EXCLUDED.last_name, display_name = EXCLUDED.display_name""")
-                .bind("email", email.trim()).bind("prenom", texte(names.firstName()))
-                .bind("nom", texte(names.lastName())).bind("affichage", texte(names.displayName()))
+                        INSERT INTO signup_profile (email, first_name, last_name, display_name, account_type)
+                        VALUES (LOWER(:email), NULLIF(:prenom, ''), NULLIF(:nom, ''), NULLIF(:affichage, ''), :type)
+                        ON CONFLICT (email) DO UPDATE SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name,
+                            display_name = EXCLUDED.display_name, account_type = EXCLUDED.account_type""")
+                .bind("email", email.trim()).bind("prenom", texte(signUp.firstName()))
+                .bind("nom", texte(signUp.lastName())).bind("affichage", texte(signUp.displayName()))
+                .bind("type", (signUp.business() ? AccountType.BUSINESS : AccountType.VISITOR).name())
                 .then();
     }
 
     @Override
-    public Mono<SignUpNames> takeSignUpNames(String email) {
-        return databaseClient.sql("DELETE FROM signup_profile WHERE email = LOWER(:email) RETURNING first_name, last_name, display_name")
+    public Mono<SignUp> takeSignUp(String email) {
+        return databaseClient.sql("DELETE FROM signup_profile WHERE email = LOWER(:email) RETURNING first_name, last_name, display_name, account_type")
                 .bind("email", email.trim())
-                .map(r -> new SignUpNames(r.get("first_name", String.class), r.get("last_name", String.class),
-                        r.get("display_name", String.class)))
+                .map(r -> new SignUp(r.get("first_name", String.class), r.get("last_name", String.class),
+                        r.get("display_name", String.class),
+                        AccountType.BUSINESS.name().equals(r.get("account_type", String.class))))
                 .one();
     }
 

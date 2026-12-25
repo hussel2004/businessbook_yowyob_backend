@@ -123,13 +123,10 @@ public class AdCampaignService {
         return advertisementRepository.findByOrganizationId(organizationId)
                 .filter(ad -> paymentOrderId.equals(ad.getPaymentOrderId()))
                 .next()
-                .flatMap(ad -> paymentService.refreshOrder(paymentOrderId)
+                // Déjà payée : confirmer à nouveau ne la relance pas et n'ajoute pas de jours.
+                .flatMap(ad -> KernelPaymentService.Status.SUCCESS.name().equals(ad.getPaymentStatus())
+                        ? Mono.just(ad) : paymentService.refreshOrder(paymentOrderId)
                         .flatMap(order -> {
-                            if (Boolean.TRUE.equals(ad.getIsActive())
-                                    && order.status() == KernelPaymentService.Status.SUCCESS) {
-                                return Mono.just(ad);
-                            }
-
                             ad.setPaymentStatus(order.status().name());
                             ad.setUpdatedAt(Instant.now());
 

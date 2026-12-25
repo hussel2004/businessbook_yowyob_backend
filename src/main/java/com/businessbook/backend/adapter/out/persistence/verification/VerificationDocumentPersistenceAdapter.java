@@ -54,6 +54,11 @@ public class VerificationDocumentPersistenceAdapter implements VerificationDocum
     }
 
     @Override
+    public Mono<UUID> findOrganizationByFile(String fileUrl) {
+        return verificationDocumentR2dbcRepository.findOrganizationByFile(fileUrl);
+    }
+
+    @Override
     public Mono<Void> deleteById(UUID id) {
         return verificationDocumentR2dbcRepository.deleteById(id);
     }

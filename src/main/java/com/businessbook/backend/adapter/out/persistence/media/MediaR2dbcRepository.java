@@ -32,6 +32,11 @@ public interface MediaR2dbcRepository extends R2dbcRepository<MediaEntity, UUID>
     Mono<Void> clearCoverFlag(String mediableType, UUID mediableId);
 
     @Modifying
-    @Query("UPDATE media SET display_order = :displayOrder WHERE id = :id")
-    Mono<Void> updateDisplayOrder(UUID id, int displayOrder);
+    @Query("UPDATE media SET display_order = :displayOrder WHERE id = :id AND mediable_type = :mediableType " +
+            "AND mediable_id = :mediableId")
+    Mono<Void> updateDisplayOrder(UUID id, String mediableType, UUID mediableId, int displayOrder);
+
+    @Query("SELECT COALESCE(MAX(display_order), -1) + 1 FROM media WHERE mediable_type = :mediableType " +
+            "AND mediable_id = :mediableId AND deleted_at IS NULL")
+    Mono<Integer> nextDisplayOrder(String mediableType, UUID mediableId);
 }

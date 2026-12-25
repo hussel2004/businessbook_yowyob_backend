@@ -25,4 +25,8 @@ public interface VerificationDocumentR2dbcRepository extends R2dbcRepository<Ver
 
     @Query("SELECT EXISTS(SELECT 1 FROM verification_document WHERE organization_id = :organizationId AND status = 'approved')")
     Mono<Boolean> existsApprovedByOrganizationId(UUID organizationId);
+
+    // L'adresse enregistrée peut être complète (https://…) ou réduite au chemin
+    @Query("SELECT organization_id FROM verification_document WHERE file_url LIKE '%' || :fileUrl LIMIT 1")
+    Mono<UUID> findOrganizationByFile(String fileUrl);
 }

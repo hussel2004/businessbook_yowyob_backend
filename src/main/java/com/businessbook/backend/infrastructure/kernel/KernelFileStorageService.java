@@ -115,7 +115,6 @@ public class KernelFileStorageService {
                         HttpHeaders headers = new HttpHeaders();
                         MediaType contentType = response.headers().contentType().orElse(MediaType.APPLICATION_OCTET_STREAM);
                         headers.setContentType(contentType);
-                        headers.setCacheControl("public, max-age=86400");
                         return Mono.just(ResponseEntity.status(response.statusCode())
                                 .headers(headers)
                                 .body(response.bodyToFlux(DataBuffer.class)));

@@ -1,199 +1,159 @@
 package com.businessbook.backend.infrastructure.kernel;
 
+import com.businessbook.backend.adapter.in.web.dto.RegisterRequest;
 import com.businessbook.backend.adapter.in.web.dto.kernel.*;
+import com.businessbook.backend.infrastructure.exception.BusinessException;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
-import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.BiFunction;
 
+/**
+ * Comptes et connexion : tout est confié au kernel, l'annuaire ne garde aucun mot de passe.
+ *
+ * <p>Un refus du kernel arrive en 4xx ou, parfois, en 200 avec {@code success=false} ou un {@code errorCode} :
+ * les deux deviennent ici la même erreur.
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class KernelAuthService {
 
+    private static final ParameterizedTypeReference<Answer<DiscoverContextsResponse>> CONTEXTS = new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<Answer<SelectContextResponse>> SESSION = new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<Answer<ForgotPasswordResponse>> ACCOUNTS = new ParameterizedTypeReference<>() {};
+    private static final ParameterizedTypeReference<Answer<Object>> ANY = new ParameterizedTypeReference<>() {};
+
     @Qualifier("kernelClient")
     private final WebClient kernelClient;
 
-    public Mono<Object> identify(IdentifyRequest request) {
-        return kernelClient.post()
-                .uri("/api/auth/identify")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(Object.class)
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
+    /** Comptes ouverts par cette adresse et ce mot de passe ; le kernel trouve seul leur espace. */
+    public Mono<DiscoverContextsResponse> discoverContexts(DiscoverContextsRequest request) {
+        return call("/api/auth/discover-contexts", Map.of("principal", request.email(), "password", request.password()),
+                CONTEXTS, null);
     }
 
-    public Mono<KernelWrapper<DiscoverContextsResponse>> discoverContexts(DiscoverContextsRequest request) {
-        // Kernel uses "principal" — our API uses "email" for clarity
-        Map<String, String> kernelBody = Map.of("principal", request.email(), "password", request.password());
-        return kernelClient.post()
-                .uri("/api/auth/discover-contexts")
-                .bodyValue(kernelBody)
-                .retrieve()
-                .bodyToMono(DiscoverContextsWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
+    public Mono<SelectContextResponse> selectContext(SelectContextRequest request) {
+        return call("/api/auth/select-context", request, SESSION, null);
     }
 
-    public Mono<KernelWrapper<SelectContextResponse>> selectContext(SelectContextRequest request) {
-        return kernelClient.post()
-                .uri("/api/auth/select-context")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(SelectContextWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError)
-                .timeout(Duration.ofSeconds(30), Mono.error(() -> new ResponseStatusException(
-                        HttpStatus.GATEWAY_TIMEOUT,
-                        "Le service d'authentification ne répond pas. Veuillez réessayer.")));
-    }
-
-    public Mono<Object> signUp(com.businessbook.backend.adapter.in.web.dto.RegisterRequest request) {
-        Map<String, Object> body = new java.util.LinkedHashMap<>();
+    /**
+     * Le compte est toujours créé en BUSINESS : PROSPECT a déjà fait échouer le kernel, et tout compte peut inscrire
+     * une entreprise. Le choix fait sur le site reste dans l'annuaire, seul à s'en servir.
+     */
+    public Mono<Void> signUp(RegisterRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
         body.put("email", request.email());
         body.put("password", request.password());
         body.put("username", request.username());
         body.put("firstName", request.firstName());
         body.put("lastName", request.lastName());
         body.put("displayName", request.displayName());
-        body.put("accountType", request.accountType());
-        return kernelClient.post()
-                .uri("/api/auth/sign-up")
-                .bodyValue(normalizeSignUpAccountType(body))
-                .retrieve()
-                .bodyToMono(Object.class)
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
+        body.put("accountType", "BUSINESS");
+        return call("/api/auth/sign-up", body, ANY, null).then();
+    }
+
+    /** Envoie un lien pour choisir un nouveau mot de passe, un par compte ouvert avec cette adresse. */
+    public Mono<Void> sendPasswordReset(String email) {
+        return forEachAccount(email, (accounts, account) -> call("/api/auth/password-reset/issue",
+                Map.of("selectionToken", accounts.selectionToken(), "contextId", account.contextId()), ANY, null));
+    }
+
+    /** Renvoie le lien qui confirme l'adresse. Sans session, le kernel a besoin de l'espace du compte. */
+    public Mono<Void> sendEmailVerification(String email) {
+        return forEachAccount(email, (accounts, account) -> call("/api/auth/email-verification/resend",
+                Map.of("principal", email), ANY, account.tenantId()));
+    }
+
+    public Mono<Void> resetPassword(ResetPasswordRequest request) {
+        return call("/api/auth/reset-password", request, ANY, null).then();
+    }
+
+    public Mono<Void> confirmEmailVerification(ConfirmEmailVerificationRequest request) {
+        return call("/api/auth/email-verification/confirm", request, ANY, null).then();
     }
 
     /**
-     * BusinessBook parle de "VISITOR" en interne (cf. accountType renvoyé par /api/auth/me pour
-     * un compte non-professionnel), mais le kernel valide accountType ∈ {PROSPECT, BUSINESS}.
+     * Rien ne dit si l'adresse est connue, ni combien de comptes elle a : la réponse ne doit rien apprendre à qui
+     * tape celle d'un autre. Seule une panne se voit.
      */
-    private Map<String, Object> normalizeSignUpAccountType(Map<String, Object> body) {
-        if (!"VISITOR".equals(body.get("accountType"))) {
-            return body;
+    private Mono<Void> forEachAccount(String email,
+            BiFunction<ForgotPasswordResponse, PasswordResetContext, Mono<Object>> action) {
+        return accounts(email)
+                .flatMapMany(found -> Flux.range(0, found.contexts().size())
+                        // Rien ne garantit qu'un jeton de sélection serve deux fois : chaque compte demande le sien
+                        .concatMap(i -> (i == 0 ? Mono.just(found) : accounts(email))
+                                .filter(latest -> latest.contexts().size() > i)
+                                .flatMap(latest -> action.apply(latest, latest.contexts().get(i)))
+                                .onErrorResume(KernelAuthService::isRefusal, e -> Mono.empty())))
+                .then()
+                .onErrorResume(KernelAuthService::isRefusal, e -> Mono.empty());
+    }
+
+    private Mono<ForgotPasswordResponse> accounts(String email) {
+        return call("/api/auth/forgot-password", Map.of("principal", email), ACCOUNTS, null)
+                .filter(found -> found.selectionToken() != null && found.contexts() != null);
+    }
+
+    private <T> Mono<T> call(String uri, Object body, ParameterizedTypeReference<Answer<T>> type, String tenant) {
+        return kernelClient.post()
+                .uri(uri)
+                .headers(headers -> {
+                    if (tenant != null) {
+                        headers.set("X-Tenant-Id", tenant);
+                    }
+                })
+                .bodyValue(body)
+                .retrieve()
+                .bodyToMono(type)
+                .timeout(Duration.ofSeconds(30))
+                .onErrorMap(e -> translate(uri, e))
+                .flatMap(answer -> answer.success() && answer.errorCode() == null ? Mono.justOrEmpty(answer.data())
+                        : Mono.error(refusal(answer, HttpStatus.BAD_REQUEST)));
+    }
+
+    private static BusinessException translate(String uri, Throwable error) {
+        if (error instanceof WebClientResponseException response && response.getStatusCode().is4xxClientError()) {
+            log.warn("Kernel refused {}: {} {}", uri, response.getStatusCode(), response.getResponseBodyAsString());
+            Answer<?> answer = null;
+            try {
+                answer = response.getResponseBodyAs(Answer.class);
+            } catch (RuntimeException unreadable) {
+                // Le statut suffit
+            }
+            HttpStatus status = HttpStatus.resolve(response.getStatusCode().value());
+            return refusal(answer, status == null ? HttpStatus.BAD_REQUEST : status);
         }
-        Map<String, Object> normalized = new java.util.LinkedHashMap<>(body);
-        normalized.put("accountType", "PROSPECT");
-        return normalized;
+        log.error("Kernel call to {} failed", uri, error);
+        return new BusinessException("Le service de connexion ne répond pas. Réessayez dans un moment.",
+                HttpStatus.SERVICE_UNAVAILABLE, "KERNEL_UNAVAILABLE");
     }
 
-    /**
-     * Étape 1/3 — découvre les comptes (potentiellement dans plusieurs tenants) correspondant à
-     * cet email et émet un selectionToken (300s). N'envoie AUCUN email à ce stade — c'est
-     * issuePasswordReset (étape 2) qui déclenche réellement l'envoi.
-     * Kernel utilise "principal" — notre API utilise "email" pour cohérence avec discoverContexts.
-     */
-    public Mono<KernelWrapper<ForgotPasswordResponse>> forgotPassword(ForgotPasswordRequest request) {
-        Map<String, String> kernelBody = Map.of("principal", request.email());
-        return kernelClient.post()
-                .uri("/api/auth/forgot-password")
-                .bodyValue(kernelBody)
-                .retrieve()
-                .bodyToMono(ForgotPasswordWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
+    private static BusinessException refusal(Answer<?> answer, HttpStatus status) {
+        return new BusinessException(
+                answer == null || answer.message() == null ? "Demande refusée par le service de connexion." : answer.message(),
+                status, answer == null || answer.errorCode() == null ? "KERNEL_REFUSED" : answer.errorCode());
     }
 
-    /**
-     * Étape 2/3 — sélectionne le contexte (tenant/compte) parmi ceux renvoyés par forgotPassword
-     * et déclenche l'envoi effectif de l'email de réinitialisation par le kernel.
-     */
-    public Mono<KernelWrapper<IssuedAuthChallengeResponse>> issuePasswordReset(IssuePasswordResetRequest request) {
-        return kernelClient.post()
-                .uri("/api/auth/password-reset/issue")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(IssuedAuthChallengeWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
+    private static boolean isRefusal(Throwable error) {
+        return error instanceof BusinessException refusal && refusal.getStatus().is4xxClientError()
+                && refusal.getStatus() != HttpStatus.TOO_MANY_REQUESTS;
     }
 
-    /**
-     * Étape 3/3 — complète la réinitialisation avec le token reçu par email (resetToken, distinct
-     * du selectionToken de l'étape 1). Champs identiques à ceux attendus par le kernel — aucune
-     * traduction nécessaire ici.
-     */
-    public Mono<KernelWrapper<Object>> resetPassword(ResetPasswordRequest request) {
-        return kernelClient.post()
-                .uri("/api/auth/reset-password")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(ResetPasswordWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
-    }
-
-    /**
-     * Confirme la vérification d'email avec le token reçu par email (verificationToken — distinct
-     * du resetToken de mot de passe). Le kernel réel expose ceci sous
-     * /api/auth/email-verification/confirm (pas /api/auth/verify-email).
-     */
-    public Mono<KernelWrapper<Object>> confirmEmailVerification(ConfirmEmailVerificationRequest request) {
-        return kernelClient.post()
-                .uri("/api/auth/email-verification/confirm")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(ConfirmEmailVerificationWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
-    }
-
-    /**
-     * Renvoi de l'email de vérification pour un utilisateur NON connecté (compte fraîchement
-     * inscrit, pas encore de session — mode strict). Le kernel résout le tenant via l'en-tête
-     * X-Tenant-Id (pas de JWT disponible à ce stade) — voir TenantWebFilter côté kernel.
-     * Le tenantId doit avoir été découvert au préalable via forgotPassword() (même mécanisme de
-     * découverte de comptes par principal, réutilisé ici).
-     */
-    public Mono<KernelWrapper<IssuedAuthChallengeResponse>> resendEmailVerification(String email, String tenantId) {
-        Map<String, String> kernelBody = Map.of("principal", email);
-        return kernelClient.post()
-                .uri("/api/auth/email-verification/resend")
-                .header("X-Tenant-Id", tenantId)
-                .bodyValue(kernelBody)
-                .retrieve()
-                .bodyToMono(IssuedAuthChallengeWrapper.class)
-                .map(w -> new KernelWrapper<>(w.success(), w.data(), w.message()))
-                .onErrorMap(WebClientResponseException.class, this::mapKernelError);
-    }
-
-    private Throwable mapKernelError(WebClientResponseException ex) {
-        log.error("Kernel error {}: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
-        // Propagate the same HTTP status to the frontend
-        return new ResponseStatusException(
-                HttpStatus.valueOf(ex.getStatusCode().value()),
-                ex.getResponseBodyAsString()
-        );
-    }
-
-    // Internal wrappers to deserialise kernel's { success, data, message } envelope
+    /** Enveloppe de toutes les réponses du kernel. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private record DiscoverContextsWrapper(boolean success, DiscoverContextsResponse data, String message) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record SelectContextWrapper(boolean success, SelectContextResponse data, String message) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record ForgotPasswordWrapper(boolean success, ForgotPasswordResponse data, String message) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record IssuedAuthChallengeWrapper(boolean success, IssuedAuthChallengeResponse data, String message) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record ResetPasswordWrapper(boolean success, Object data, String message) {}
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    private record ConfirmEmailVerificationWrapper(boolean success, Object data, String message) {}
-
-    public record KernelWrapper<T>(boolean success, T data, String message) {}
+    record Answer<T>(boolean success, T data, String message, String errorCode) {
+    }
 }

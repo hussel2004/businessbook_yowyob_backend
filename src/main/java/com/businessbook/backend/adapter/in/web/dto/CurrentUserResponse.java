@@ -19,7 +19,6 @@ public record CurrentUserResponse(
         UUID organizationId,
         List<String> permissions,
         String email,
-        boolean emailVerified,
         String accountType,
         boolean isPlatformAdmin,
         boolean isPlatformSuperAdmin,
@@ -36,8 +35,6 @@ public record CurrentUserResponse(
     public static CurrentUserResponse of(AuthenticatedUser user, Actor actor, String motifSuspension) {
         return new CurrentUserResponse(user.getId(), actor.getId(), user.getTenantId(), user.getOrganizationId(),
                 user.getPermissions(), actor.getEmail(),
-                // Le kernel refuse la connexion tant que l'adresse n'est pas confirmée
-                true,
                 actor.isBusinessOwner() ? "BUSINESS" : "VISITOR",
                 user.isPlatformAdmin(), user.isPlatformSuperAdmin(),
                 actor.getDisplayName(), actor.getFirstName(), actor.getLastName(), actor.getAvatarUrl(), actor.getCity(),

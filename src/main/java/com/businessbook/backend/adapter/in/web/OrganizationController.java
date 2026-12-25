@@ -5,6 +5,7 @@ import com.businessbook.backend.adapter.in.web.support.OrganizationPresenter;
 import com.businessbook.backend.adapter.in.web.support.WebLinks;
 import com.businessbook.backend.application.activity.ActivityService;
 import com.businessbook.backend.application.team.TeamQueries;
+import com.businessbook.backend.domain.actor.port.in.ActorUseCase;
 import com.businessbook.backend.domain.category.service.CategoryService;
 import com.businessbook.backend.domain.contact.model.Address;
 import com.businessbook.backend.domain.contact.model.ContactInfo;
@@ -13,7 +14,6 @@ import com.businessbook.backend.domain.organization.model.OpeningHours;
 import com.businessbook.backend.domain.organization.model.Organization;
 import com.businessbook.backend.domain.organization.service.OrganizationService;
 import com.businessbook.backend.infrastructure.engine.EngineUnavailable;
-import com.businessbook.backend.infrastructure.exception.ForbiddenException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import com.businessbook.backend.infrastructure.security.CurrentActor;
 import com.businessbook.backend.infrastructure.security.OrganizationAccess;
@@ -46,6 +46,7 @@ public class OrganizationController {
         private final OrganizationAccess organizationAccess;
         private final CategoryService categoryService;
         private final CurrentActor currentActor;
+        private final ActorUseCase actorUseCase;
         private final TeamQueries teamQueries;
         private final ActivityService activityService;
 
@@ -62,18 +63,11 @@ public class OrganizationController {
                         @Valid @RequestBody CreateOrganizationRequest request) {
 
                 return currentActor.require()
-                                .flatMap(actor -> {
-                                        // hasBusinessKernelRole() volontairement exclu : le kernel accorde
-                                        // organizations:write à TOUT propriétaire de tenant dès l'inscription
-                                        // (rôle OWNER auto-provisionné), donc ce n'est pas un signal fiable
-                                        // pour distinguer un visiteur d'un business owner BusinessBook.
-                                        if (!actor.isBusinessOwner()) {
-                                                return Mono.<Organization>error(new ForbiddenException(
-                                                                "Devenez business owner avant de créer une entreprise"));
-                                        }
-                                        Organization org = mapFromCreateRequest(request);
-                                        return organizationService.createOrganization(actor.getId(), org);
-                                })
+                                // La première entreprise fait du compte un compte professionnel
+                                .flatMap(actor -> actor.isBusinessOwner() ? Mono.just(actor)
+                                                : actorUseCase.becomeBusinessOwner(actor.getUserId()))
+                                .flatMap(actor -> organizationService.createOrganization(actor.getId(),
+                                                mapFromCreateRequest(request)))
                                 .flatMap(createdOrg -> {
                                         // If categoryId is provided, set it for the organization
                                         if (request.categoryId() != null) {

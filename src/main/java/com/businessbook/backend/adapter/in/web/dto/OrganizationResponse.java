@@ -48,6 +48,8 @@ public record OrganizationResponse(
         BigDecimal longitude,
         /** Faux tant que le kernel n'a pas enregistré l'entreprise : à afficher, jamais à masquer. */
         Boolean kernelLinked,
+        /** Commandes, réservations ou demandes de devis ouvertes sur le site */
+        Boolean acceptsOrders,
         /** OWNER, ADMIN, MANAGER ou STAFF ; renseigné seulement dans « mes entreprises ». */
         String viewerRole) {
 
@@ -57,6 +59,6 @@ public record OrganizationResponse(
                 employeeCountRange, annualRevenueRange, capital, websiteUrl, spokenLanguages, acceptedPaymentMethods,
                 status, isVerified, verifiedAt, isFeatured, featuredUntil, keywords, categoryId, profileCompletionPct,
                 createdAt, updatedAt, contacts, categoryName, averageRating, reviewCount, city, latitude, longitude,
-                kernelLinked, role);
+                kernelLinked, acceptsOrders, role);
     }
 }

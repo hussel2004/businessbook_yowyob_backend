@@ -38,6 +38,8 @@ public class PostService implements PostUseCase {
         post.setSharesCount(0);
         post.setIsPinned(false);
         post.setIsFeatured(false);
+        post.setExcerpt(textOrNull(post.getExcerpt()));
+        post.setCoverImageUrl(textOrNull(post.getCoverImageUrl()));
 
         if (post.getSlug() == null || post.getSlug().isBlank()) {
             post.setSlug(generateSlug(post.getTitle()));
@@ -55,16 +57,15 @@ public class PostService implements PostUseCase {
                         existing.setTitle(update.getTitle());
                     if (update.getContent() != null)
                         existing.setContent(update.getContent());
+                    // Un texte vide efface le résumé ou l'image ; un champ absent ne change rien
                     if (update.getExcerpt() != null)
-                        existing.setExcerpt(update.getExcerpt());
+                        existing.setExcerpt(textOrNull(update.getExcerpt()));
                     if (update.getCoverImageUrl() != null)
-                        existing.setCoverImageUrl(update.getCoverImageUrl());
+                        existing.setCoverImageUrl(textOrNull(update.getCoverImageUrl()));
                     if (update.getPostType() != null)
                         existing.setPostType(update.getPostType());
                     if (update.getIsPinned() != null)
                         existing.setIsPinned(update.getIsPinned());
-                    if (update.getIsFeatured() != null)
-                        existing.setIsFeatured(update.getIsFeatured());
                     existing.setUpdatedAt(Instant.now());
                     return postRepository.save(existing);
                 });
@@ -99,7 +100,10 @@ public class PostService implements PostUseCase {
                 .switchIfEmpty(Mono.error(new NotFoundException("Post not found: " + id)))
                 .flatMap(post -> {
                     post.setStatus(Post.STATUS_PUBLISHED);
-                    post.setPublishedAt(Instant.now());
+                    // Remettre en ligne un article archivé ne le fait pas passer pour nouveau
+                    if (post.getPublishedAt() == null) {
+                        post.setPublishedAt(Instant.now());
+                    }
                     post.setUpdatedAt(Instant.now());
                     return postRepository.save(post);
                 });
@@ -182,5 +186,9 @@ public class PostService implements PostUseCase {
                 .replaceFirst("^-", "")
                 .replaceFirst("-$", "")
                 + "-" + UUID.randomUUID().toString().substring(0, 6);
+    }
+
+    private static String textOrNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
     }
 }

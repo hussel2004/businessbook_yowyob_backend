@@ -38,7 +38,7 @@ class CommandeIT extends IntegrationTest {
 
     @BeforeEach
     void preparer() {
-        proprietaire = commercant();
+        proprietaire = compte();
         cliente = compte();
     }
 

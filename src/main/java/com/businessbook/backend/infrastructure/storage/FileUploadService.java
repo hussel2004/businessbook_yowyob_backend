@@ -1,5 +1,6 @@
 package com.businessbook.backend.infrastructure.storage;
 
+import com.businessbook.backend.infrastructure.exception.ValidationException;
 import com.businessbook.backend.infrastructure.kernel.KernelFileStorageService;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
@@ -7,8 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
 import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -29,6 +30,18 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class FileUploadService {
+
+    /** Dossier des pièces officielles : jamais public, donc jamais chez Cloudinary. */
+    public static final String PRIVE = "verification";
+
+    /** Chemin de lecture d'un fichier confié au kernel. */
+    public static final String LECTURE = "/api/uploads/kernel/";
+
+    /** Une page HTML ou une image SVG peut contenir un script : il s'exécuterait à l'adresse du site. */
+    private static final Map<String, MediaType> TYPES = Map.of(
+            ".jpg", MediaType.IMAGE_JPEG, ".jpeg", MediaType.IMAGE_JPEG, ".png", MediaType.IMAGE_PNG,
+            ".gif", MediaType.IMAGE_GIF, ".webp", MediaType.valueOf("image/webp"),
+            ".avif", MediaType.valueOf("image/avif"), ".pdf", MediaType.APPLICATION_PDF);
 
     private final KernelFileStorageService kernelFileStorageService;
     private final LocalFileCacheService localFileCache;
@@ -62,16 +75,27 @@ public class FileUploadService {
         }
     }
 
+    /** Comme {@link #store}, mais refuse tout ce qui ne s'affiche pas dans une balise image. */
+    public Mono<String> storeImage(FilePart filePart, String subDirectory) {
+        return ".pdf".equals(getFileExtension(filePart.filename()))
+                ? Mono.error(new ValidationException("Envoyez une image : JPG, PNG, GIF ou WebP."))
+                : store(filePart, subDirectory);
+    }
+
     /**
      * Store a file and return the public URL.
      */
     public Mono<String> store(FilePart filePart, String subDirectory) {
         String originalFilename = filePart.filename();
         String extension = getFileExtension(originalFilename);
+        MediaType type = TYPES.get(extension);
+        if (type == null) {
+            return Mono.error(new ValidationException("Format non accepté : envoyez une image (JPG, PNG, GIF, WebP) ou un PDF."));
+        }
         String newFilename = UUID.randomUUID().toString() + extension;
 
         // If Cloudinary is available, use it
-        if (cloudinary != null) {
+        if (cloudinary != null && !PRIVE.equals(subDirectory)) {
             return uploadToCloudinary(filePart, subDirectory, newFilename);
         }
 
@@ -81,9 +105,9 @@ public class FileUploadService {
         // toute lecture sans JWT, que les balises <img> n'envoient jamais).
         return localFileCache.writeTemp(filePart, newFilename)
                 .flatMap(tempPath -> kernelFileStorageService
-                        .uploadFile(tempPath, originalFilename, filePart.headers().getContentType(), subDirectory)
+                        .uploadFile(tempPath, originalFilename, type, subDirectory)
                         .flatMap(fileId -> localFileCache.promote(tempPath, fileId, extension)
-                                .thenReturn("/api/uploads/kernel/" + fileId))
+                                .thenReturn(LECTURE + fileId))
                         .onErrorResume(e -> {
                             localFileCache.deleteQuietly(tempPath);
                             return Mono.error(e);
@@ -142,64 +166,10 @@ public class FileUploadService {
         return nameWithoutExt;
     }
 
-    /**
-     * Load a file as a Resource.
-     * Note: Does not support loading from Cloudinary (client accesses URL
-     * directly).
-     * Used only for local development fallback.
-     */
-    public Mono<Resource> loadAsResource(String filename, String subDirectory) {
-        return Mono.fromCallable(() -> {
-            Path targetDir = subDirectory != null
-                    ? rootLocation.resolve(subDirectory)
-                    : rootLocation;
-            Path file = targetDir.resolve(filename).normalize();
-
-            Resource resource = new UrlResource(file.toUri());
-            if (resource.exists() && resource.isReadable()) {
-                return resource;
-            } else {
-                throw new RuntimeException("File not found: " + filename);
-            }
-        });
-    }
-
-    /**
-     * Delete a file.
-     */
-    public Mono<Boolean> delete(String filename, String subDirectory) {
-        if (cloudinary != null) {
-            return Mono.fromCallable(() -> {
-                try {
-                    String publicId = "businessbook/" + (subDirectory != null ? subDirectory + "/" : "")
-                            + getPublicId(subDirectory, filename);
-                    cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
-                    return true;
-                } catch (Exception e) {
-                    log.error("Failed to delete from Cloudinary: {}", filename, e);
-                    return false;
-                }
-            }).subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic());
-        }
-
-        return Mono.fromCallable(() -> {
-            Path targetDir = subDirectory != null
-                    ? rootLocation.resolve(subDirectory)
-                    : rootLocation;
-            Path file = targetDir.resolve(filename).normalize();
-            return Files.deleteIfExists(file);
-        })
-                .doOnSuccess(deleted -> {
-                    if (deleted) {
-                        log.info("File deleted locally: {}", filename);
-                    }
-                });
-    }
-
     private String getFileExtension(String filename) {
         if (filename == null || !filename.contains(".")) {
             return "";
         }
-        return filename.substring(filename.lastIndexOf("."));
+        return filename.substring(filename.lastIndexOf(".")).toLowerCase(Locale.ROOT);
     }
 }

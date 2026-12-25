@@ -88,20 +88,21 @@ public class PostController {
         @GetMapping("/posts/{id}")
         @Operation(summary = "Get a post by ID")
         public Mono<PostResponse> getPostById(@PathVariable UUID id) {
-                return postUseCase.getPostById(id)
-                                .flatMap(this::siVisible)
-                                .flatMap(post -> currentActor.find()
-                                                .flatMap(actor -> postUseCase.hasLiked(id, actor.getId()))
-                                                .map(hasLiked -> toResponse(post, hasLiked))
-                                                .defaultIfEmpty(toResponse(post)));
+                return postUseCase.getPostById(id).flatMap(this::pourLecteur);
+        }
+
+        /** L'article tel que le lecteur a le droit de le voir, avec son propre « J'aime ». */
+        private Mono<PostResponse> pourLecteur(Post article) {
+                return siVisible(article).flatMap(post -> currentActor.find()
+                                .flatMap(actor -> postUseCase.hasLiked(post.getId(), actor.getId()))
+                                .map(hasLiked -> toResponse(post, hasLiked))
+                                .defaultIfEmpty(toResponse(post)));
         }
 
         @GetMapping("/posts/slug/{slug}")
         @Operation(summary = "Get a post by slug")
         public Mono<PostResponse> getPostBySlug(@PathVariable String slug) {
-                return postUseCase.getPostBySlug(slug)
-                                .flatMap(this::siVisible)
-                                .map(this::toResponse);
+                return postUseCase.getPostBySlug(slug).flatMap(this::pourLecteur);
         }
 
         @PutMapping("/posts/{id}")
@@ -116,7 +117,6 @@ public class PostController {
                                 .excerpt(request.getExcerpt())
                                 .coverImageUrl(request.getCoverImageUrl())
                                 .isPinned(request.getIsPinned())
-                                .isFeatured(request.getIsFeatured())
                                 .build();
                 return postUseCase.updatePost(id, update)
                                 .map(this::toResponse);

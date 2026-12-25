@@ -26,7 +26,7 @@ public class Promotion {
     private String title;
     private String description;
     private String promoType; // discount, bogo, freebie, bundle
-    private String discountType; // percentage, fixed
+    private String discountType; // percentage, fixed_amount, buy_x_get_y
     private BigDecimal discountValue;
     private String promoCode;
 
@@ -61,7 +61,7 @@ public class Promotion {
     public static final String TYPE_BUNDLE = "bundle";
 
     public static final String DISCOUNT_PERCENTAGE = "percentage";
-    public static final String DISCOUNT_FIXED = "fixed";
+    public static final String DISCOUNT_FIXED = "fixed_amount";
 
     public static final String STATUS_DRAFT = "draft";
     public static final String STATUS_ACTIVE = "active";

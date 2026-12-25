@@ -74,6 +74,7 @@ public class BoostSubscriptionService {
                 .flatMap(order -> {
                     BoostSubscriptionEntity entity = BoostSubscriptionEntity.builder()
                             .id(UUID.randomUUID())
+                            .isNew(true)
                             .organizationId(organizationId)
                             .billingCycle(plan.name())
                             .amountPaid(plan.totalPrice())
@@ -83,12 +84,9 @@ public class BoostSubscriptionService {
                             .createdAt(Instant.now())
                             .build();
 
-                    // Paiement immédiatement acquitté (rare, mais possible) : on active tout de suite.
-                    if (order.status() == KernelPaymentService.Status.SUCCESS) {
-                        activate(entity, plan);
-                    }
-
-                    return subscriptionRepository.save(entity)
+                    // Un double envoi retombe sur le même ordre : un abonnement par paiement.
+                    return subscriptionRepository.findFirstByPaymentOrderId(order.id())
+                            .switchIfEmpty(Mono.defer(() -> enregistrer(entity, plan, order.status())))
                             .map(saved -> new CheckoutResult(saved, order.redirectUrl(), order.status()));
                 });
     }
@@ -98,43 +96,35 @@ public class BoostSubscriptionService {
      * statut auprès du fournisseur, puis active ou marque l'échec.
      */
     public Mono<BoostSubscriptionEntity> confirm(UUID organizationId, UUID paymentOrderId) {
-        return subscriptionRepository.findByPaymentOrderId(paymentOrderId)
+        return subscriptionRepository.findFirstByPaymentOrderId(paymentOrderId)
                 .filter(sub -> sub.getOrganizationId().equals(organizationId))
-                .flatMap(sub -> paymentService.refreshOrder(paymentOrderId)
+                // Déjà activé, terminé ou non : un même paiement ne sert qu'une fois.
+                .flatMap(sub -> sub.getStartedAt() != null ? Mono.just(sub) : paymentService.refreshOrder(paymentOrderId)
                         .flatMap(order -> {
-                            // Déjà traité : rien à refaire (le webhook a pu passer avant).
-                            if ("ACTIVE".equals(sub.getStatus())
-                                    && order.status() == KernelPaymentService.Status.SUCCESS) {
-                                return Mono.just(sub);
-                            }
-
                             sub.setStatus(mapStatus(order.status()));
                             sub.setUpdatedAt(Instant.now());
-
-                            if (order.status() == KernelPaymentService.Status.SUCCESS) {
-                                BillingCatalog.BoostPlan plan = BillingCatalog.BoostPlan
-                                        .from(sub.getBillingCycle())
-                                        .orElse(BillingCatalog.BoostPlan.MONTHLY);
-                                activate(sub, plan);
-                                log.info("Boost active pour l'organisation {} jusqu'au {}",
-                                        organizationId, sub.getExpiresAt());
-                            }
-
-                            return subscriptionRepository.save(sub);
+                            return enregistrer(sub, BillingCatalog.BoostPlan.from(sub.getBillingCycle())
+                                    .orElse(BillingCatalog.BoostPlan.MONTHLY), order.status());
                         }));
     }
 
-    /** Positionne la période de validité. Un renouvellement prolonge la période en cours. */
-    private void activate(BoostSubscriptionEntity entity, BillingCatalog.BoostPlan plan) {
+    /** Une fois payée, la formule s'ajoute à la suite de celle en cours : renouveler tôt ne fait rien perdre. */
+    private Mono<BoostSubscriptionEntity> enregistrer(BoostSubscriptionEntity sub, BillingCatalog.BoostPlan plan,
+            KernelPaymentService.Status paiement) {
+        if (paiement != KernelPaymentService.Status.SUCCESS) {
+            return subscriptionRepository.save(sub);
+        }
         Instant now = Instant.now();
-        Instant start = entity.getStartedAt() != null ? entity.getStartedAt() : now;
-        Instant base = entity.getExpiresAt() != null && entity.getExpiresAt().isAfter(now)
-                ? entity.getExpiresAt()
-                : now;
-
-        entity.setStatus("ACTIVE");
-        entity.setStartedAt(start);
-        entity.setExpiresAt(base.plus(plan.months() * 30L, ChronoUnit.DAYS));
+        return subscriptionRepository.findActiveByOrganizationId(sub.getOrganizationId())
+                .mapNotNull(BoostSubscriptionEntity::getExpiresAt)
+                .defaultIfEmpty(now)
+                .flatMap(finEnCours -> {
+                    sub.setStatus("ACTIVE");
+                    sub.setStartedAt(now);
+                    sub.setExpiresAt(finEnCours.plus(plan.months() * 30L, ChronoUnit.DAYS));
+                    log.info("Boost actif pour l'organisation {} jusqu'au {}", sub.getOrganizationId(), sub.getExpiresAt());
+                    return subscriptionRepository.save(sub);
+                });
     }
 
     private String mapStatus(KernelPaymentService.Status status) {

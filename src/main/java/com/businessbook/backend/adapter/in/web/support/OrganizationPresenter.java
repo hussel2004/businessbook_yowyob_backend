@@ -2,6 +2,7 @@ package com.businessbook.backend.adapter.in.web.support;
 
 import com.businessbook.backend.adapter.in.web.dto.ContactInfoResponse;
 import com.businessbook.backend.adapter.in.web.dto.OrganizationResponse;
+import com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql;
 import com.businessbook.backend.domain.contact.model.ContactInfo;
 import com.businessbook.backend.domain.organization.model.Organization;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +32,9 @@ public class OrganizationPresenter {
                    lieu.city, lieu.latitude, lieu.longitude,
                    cat.category_id, cat.name AS category_name,
                    EXISTS (SELECT 1 FROM boost_subscription b
-                           WHERE b.organization_id = o.id AND b.status = 'ACTIVE' AND b.expires_at > now()) AS boosted
+                           WHERE b.organization_id = o.id AND b.status = 'ACTIVE' AND b.expires_at > now()) AS boosted,
+                   """ + OrganizationSql.EN_LIGNE + """
+                    AS en_ligne
             FROM organization o
             LEFT JOIN review_stats rs ON rs.reviewable_type = 'organization' AND rs.reviewable_id = o.id
             LEFT JOIN LATERAL (
@@ -49,9 +52,10 @@ public class OrganizationPresenter {
     private final DatabaseClient databaseClient;
 
     private record Complement(UUID id, BigDecimal note, int avis, String ville, BigDecimal latitude,
-                              BigDecimal longitude, UUID categorie, String nomCategorie, boolean misEnAvant) {
+                              BigDecimal longitude, UUID categorie, String nomCategorie, boolean misEnAvant,
+                              boolean enLigne) {
         static Complement vide(UUID id) {
-            return new Complement(id, null, 0, null, null, null, null, null, false);
+            return new Complement(id, null, 0, null, null, null, null, null, false, false);
         }
     }
 
@@ -79,7 +83,8 @@ public class OrganizationPresenter {
                         row.get("longitude", BigDecimal.class),
                         row.get("category_id", UUID.class),
                         row.get("category_name", String.class),
-                        Boolean.TRUE.equals(row.get("boosted", Boolean.class))))
+                        Boolean.TRUE.equals(row.get("boosted", Boolean.class)),
+                        Boolean.TRUE.equals(row.get("en_ligne", Boolean.class))))
                 .all()
                 .collectMap(Complement::id)
                 .flatMapIterable(complements -> organizations.stream()
@@ -103,7 +108,7 @@ public class OrganizationPresenter {
                 org.getFeaturedUntil(), org.getKeywords(), categorie, org.getProfileCompletionPct(),
                 org.getCreatedAt(), org.getUpdatedAt(), contacts,
                 c.nomCategorie(), c.note(), c.avis(), c.ville(), c.latitude(), c.longitude(),
-                org.getKernelOrgId() != null, null);
+                org.getKernelOrgId() != null, c.enLigne(), null);
     }
 
     private static boolean estMiseEnAvant(Organization org) {

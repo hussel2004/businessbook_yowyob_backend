@@ -46,7 +46,8 @@ public class AnalyticsPersistenceAdapter implements AnalyticsRepository {
 
     private Mono<Void> compter(AnalyticsEventEntity event) {
         if (AnalyticsEvent.EVENT_VIEW.equals(event.getEventType())) {
-            return compterVue(event);
+            Mono<Void> vue = compterVue(event);
+            return AnalyticsEvent.TARGET_POST.equals(event.getTargetType()) ? vue.then(compterLecteur(event)) : vue;
         }
         String colonne = COMPTEURS.get(event.getEventType());
         return colonne == null ? Mono.empty() : databaseClient.sql("""
@@ -59,8 +60,6 @@ public class AnalyticsPersistenceAdapter implements AnalyticsRepository {
 
     /** Un même visiteur (session, à défaut adresse IP) ne compte qu'une fois par jour dans les vues uniques. */
     private Mono<Void> compterVue(AnalyticsEventEntity event) {
-        String visiteur = Stream.of(event.getSessionId(), event.getIpAddress())
-                .filter(Objects::nonNull).findFirst().orElse("");
         return databaseClient.sql("""
                         INSERT INTO analytics_daily (target_type, target_id, date, views, unique_views)
                         SELECT :type, :cible, CURRENT_DATE, 1, CASE WHEN EXISTS (
@@ -71,8 +70,23 @@ public class AnalyticsPersistenceAdapter implements AnalyticsRepository {
                             views = COALESCE(analytics_daily.views, 0) + 1,
                             unique_views = COALESCE(analytics_daily.unique_views, 0) + EXCLUDED.unique_views""")
                 .bind("type", event.getTargetType()).bind("cible", event.getTargetId())
-                .bind("evenement", event.getId()).bind("visiteur", visiteur)
+                .bind("evenement", event.getId()).bind("visiteur", visiteur(event))
                 .then();
+    }
+
+    /** Un article affiche son nombre de lecteurs : chacun n'y compte qu'une fois. */
+    private Mono<Void> compterLecteur(AnalyticsEventEntity event) {
+        return databaseClient.sql("""
+                        UPDATE post SET views_count = COALESCE(views_count, 0) + 1 WHERE id = :cible AND NOT EXISTS (
+                            SELECT 1 FROM analytics WHERE target_type = 'post' AND target_id = :cible AND event_type = 'view'
+                              AND id <> :evenement AND COALESCE(session_id, ip_address, '') = :visiteur)""")
+                .bind("cible", event.getTargetId())
+                .bind("evenement", event.getId()).bind("visiteur", visiteur(event))
+                .then();
+    }
+
+    private static String visiteur(AnalyticsEventEntity event) {
+        return Stream.of(event.getSessionId(), event.getIpAddress()).filter(Objects::nonNull).findFirst().orElse("");
     }
 
     @Override

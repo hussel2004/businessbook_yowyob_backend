@@ -27,5 +27,9 @@ public interface MediaRepository {
 
     Mono<Void> clearCoverFlag(String mediableType, UUID mediableId);
 
-    Mono<Void> updateDisplayOrder(UUID id, int displayOrder);
+    /** Sans effet si le média n'appartient pas à ce propriétaire. */
+    Mono<Void> updateDisplayOrder(UUID id, String mediableType, UUID mediableId, int displayOrder);
+
+    /** Rang qui place un média après tous les autres. */
+    Mono<Integer> nextDisplayOrder(String mediableType, UUID mediableId);
 }

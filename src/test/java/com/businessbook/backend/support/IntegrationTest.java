@@ -1,5 +1,7 @@
 package com.businessbook.backend.support;
 
+import com.businessbook.backend.infrastructure.kernel.KernelFileStorageService;
+import com.businessbook.backend.infrastructure.kernel.KernelPaymentService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,12 +10,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import reactor.core.publisher.Mono;
 
@@ -24,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -47,6 +52,14 @@ public abstract class IntegrationTest {
 
     @MockBean
     private ReactiveJwtDecoder kernelJwtDecoder;
+
+    /** L'argent passe par le kernel : aucun test n'encaisse vraiment. */
+    @MockBean
+    protected KernelPaymentService paiements;
+
+    /** Les fichiers partent au kernel ; la copie locale de l'annuaire, elle, est réelle. */
+    @MockBean
+    protected KernelFileStorageService fichiers;
 
     @Autowired
     private WebTestClient http;
@@ -85,13 +98,6 @@ public abstract class IntegrationTest {
         return new Compte(id, jeton);
     }
 
-    /** Utilisateur devenu commerçant : le seul à pouvoir créer une entreprise. */
-    protected Compte commercant() {
-        Compte compte = compte();
-        post(compte, "/api/actors/me/become-business-owner", null).attendre(200);
-        return compte;
-    }
-
     protected Reponse get(Compte compte, String uri) {
         return appeler(compte, HttpMethod.GET, uri, null);
     }
@@ -108,14 +114,36 @@ public abstract class IntegrationTest {
         return appeler(compte, HttpMethod.DELETE, uri, null);
     }
 
-    private Reponse appeler(Compte compte, HttpMethod methode, String uri, Object corps) {
+    /** Dépose un fichier comme le fait le site. */
+    protected Reponse envoyer(Compte compte, String uri, String nom, byte[] contenu) {
+        when(fichiers.uploadFile(any(), any(), any(), any())).thenReturn(Mono.just(UUID.randomUUID()));
+        MultipartBodyBuilder formulaire = new MultipartBodyBuilder();
+        formulaire.part("file", contenu).filename(nom);
+        return lire(uri, requete(compte, HttpMethod.POST, uri).bodyValue(formulaire.build()));
+    }
+
+    /** Lit un fichier : seuls le statut et les en-têtes comptent. */
+    protected EntityExchangeResult<byte[]> fichier(Compte compte, String uri) {
+        return requete(compte, HttpMethod.GET, uri).exchange().expectBody().returnResult();
+    }
+
+    private WebTestClient.RequestBodySpec requete(Compte compte, HttpMethod methode, String uri) {
         WebTestClient.RequestBodySpec requete = http.method(methode).uri(uri);
         if (compte != null) {
             requete.header("Authorization", "Bearer " + compte.jeton());
         }
+        return requete;
+    }
+
+    private Reponse appeler(Compte compte, HttpMethod methode, String uri, Object corps) {
+        WebTestClient.RequestBodySpec requete = requete(compte, methode, uri);
         if (corps != null) {
             requete.contentType(MediaType.APPLICATION_JSON).bodyValue(corps);
         }
+        return lire(uri, requete);
+    }
+
+    private Reponse lire(String uri, WebTestClient.RequestHeadersSpec<?> requete) {
         var resultat = requete.exchange().expectBody().returnResult();
         byte[] contenu = resultat.getResponseBody();
         try {

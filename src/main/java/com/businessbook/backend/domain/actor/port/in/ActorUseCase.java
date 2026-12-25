@@ -26,17 +26,12 @@ public interface ActorUseCase {
     Mono<Actor> getPublicProfile(UUID actorId);
 
     /**
-     * Update avatar URL for current user's actor.
-     */
-    Mono<Actor> updateAvatar(UUID userId, String avatarUrl, String thumbnailUrl);
-
-    /**
      * Get existing actor or create a minimal one for first-time kernel users.
      */
     Mono<Actor> getOrCreateActor(UUID userId);
 
-    /** Garde le nom saisi à l'inscription : le kernel ne le redonne pas à la connexion. */
-    Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName);
+    /** Garde le nom et le type de compte saisis à l'inscription : le kernel ne les redonne pas à la connexion. */
+    Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName, boolean business);
 
     /**
      * Self-service upgrade: mark the current user's actor as a business owner

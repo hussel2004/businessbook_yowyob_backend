@@ -52,6 +52,7 @@ public class AwardController {
 
         return awardRepository.save(AwardEntity.builder()
                             .id(UUID.randomUUID())
+                            .isNew(true)
                             .organizationId(organizationId)
                             .name(request.name())
                             .year(request.year())

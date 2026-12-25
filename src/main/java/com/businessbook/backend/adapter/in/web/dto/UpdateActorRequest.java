@@ -12,6 +12,8 @@ public record UpdateActorRequest(
 
         @Size(max = 50, message = "Last name must be at most 50 characters") String lastName,
 
+        @Size(max = 500) String avatarUrl,
+
         @Size(max = 500, message = "Bio must be at most 500 characters") String bio,
 
         @Size(max = 100, message = "City must be at most 100 characters") String city,

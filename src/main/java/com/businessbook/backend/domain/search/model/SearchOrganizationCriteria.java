@@ -18,6 +18,8 @@ public class SearchOrganizationCriteria {
     private Double radiusKm;
     private Boolean isVerified;
     private Boolean isFeatured;
+    /** Seulement celles qui reçoivent commandes, réservations ou demandes de devis sur le site */
+    private Boolean acceptsOrders;
     /** relevance (défaut), rating, name ou newest */
     private String sort;
 

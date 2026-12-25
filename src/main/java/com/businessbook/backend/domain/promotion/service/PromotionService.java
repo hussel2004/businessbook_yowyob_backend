@@ -7,10 +7,12 @@ import com.businessbook.backend.infrastructure.exception.BusinessException;
 import com.businessbook.backend.infrastructure.exception.NotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -34,7 +36,11 @@ public class PromotionService implements PromotionUseCase {
         promotion.setViewsCount(0);
         promotion.setSavesCount(0);
         promotion.setIsFeatured(false);
-        return promotionRepository.save(promotion);
+        promotion.setDescription(texte(promotion.getDescription()));
+        promotion.setPromoCode(texte(promotion.getPromoCode()));
+        promotion.setImageUrl(texte(promotion.getImageUrl()));
+        promotion.setTermsConditions(texte(promotion.getTermsConditions()));
+        return Mono.fromCallable(() -> verifier(promotion)).flatMap(promotionRepository::save);
     }
 
     @Override
@@ -44,31 +50,67 @@ public class PromotionService implements PromotionUseCase {
                 .flatMap(existing -> {
                     if (update.getTitle() != null)
                         existing.setTitle(update.getTitle());
-                    if (update.getDescription() != null)
-                        existing.setDescription(update.getDescription());
+                    existing.setDescription(texte(update.getDescription(), existing.getDescription()));
+                    existing.setPromoCode(texte(update.getPromoCode(), existing.getPromoCode()));
+                    existing.setImageUrl(texte(update.getImageUrl(), existing.getImageUrl()));
+                    existing.setTermsConditions(texte(update.getTermsConditions(), existing.getTermsConditions()));
                     if (update.getPromoType() != null)
                         existing.setPromoType(update.getPromoType());
-                    if (update.getDiscountType() != null)
+                    if (update.getDiscountType() != null) {
                         existing.setDiscountType(update.getDiscountType());
-                    if (update.getDiscountValue() != null)
                         existing.setDiscountValue(update.getDiscountValue());
-                    if (update.getPromoCode() != null)
-                        existing.setPromoCode(update.getPromoCode());
-                    if (update.getImageUrl() != null)
-                        existing.setImageUrl(update.getImageUrl());
-                    if (update.getTermsConditions() != null)
-                        existing.setTermsConditions(update.getTermsConditions());
+                    } else if (update.getDiscountValue() != null) {
+                        existing.setDiscountValue(update.getDiscountValue());
+                    }
                     if (update.getStartDate() != null)
                         existing.setStartDate(update.getStartDate());
                     if (update.getEndDate() != null)
                         existing.setEndDate(update.getEndDate());
                     if (update.getMaxUses() != null)
                         existing.setMaxUses(update.getMaxUses());
-                    if (update.getIsFeatured() != null)
-                        existing.setIsFeatured(update.getIsFeatured());
                     existing.setUpdatedAt(Instant.now());
-                    return promotionRepository.save(existing);
+                    return promotionRepository.save(verifier(existing));
                 });
+    }
+
+    /** Un champ absent ne change pas ; un texte vide efface. */
+    private static String texte(String nouveau, String ancien) {
+        return nouveau == null ? ancien : nouveau.isBlank() ? null : nouveau.trim();
+    }
+
+    private static String texte(String valeur) {
+        return texte(valeur, null);
+    }
+
+    /** Refuse une promotion qu'un client ne pourrait pas comprendre ou qui ne s'afficherait jamais. */
+    private static Promotion verifier(Promotion p) {
+        BigDecimal reduction = p.getDiscountValue();
+        boolean positive = reduction != null && reduction.signum() > 0;
+        if (p.getTitle() == null || p.getTitle().isBlank()) {
+            throw invalide("Donnez un titre à la promotion.");
+        }
+        if (p.getStartDate() != null && p.getEndDate() != null && !p.getEndDate().isAfter(p.getStartDate())) {
+            throw invalide("La fin de la promotion doit venir après son début.");
+        }
+        if (Promotion.DISCOUNT_PERCENTAGE.equals(p.getDiscountType())
+                && (!positive || reduction.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            throw invalide("Une réduction en pourcentage va de 1 à 100.");
+        }
+        if (Promotion.DISCOUNT_FIXED.equals(p.getDiscountType()) && !positive) {
+            throw invalide("Indiquez le montant de la réduction.");
+        }
+        if (p.getDiscountType() == null || p.getDiscountType().isBlank()) {
+            p.setDiscountType(null);
+            p.setDiscountValue(null);
+        }
+        if (p.getMaxUses() != null && p.getMaxUses() <= 0) {
+            p.setMaxUses(null);
+        }
+        return p;
+    }
+
+    private static BusinessException invalide(String message) {
+        return new BusinessException(message, HttpStatus.BAD_REQUEST, "VALIDATION_ERROR");
     }
 
     @Override
@@ -127,19 +169,14 @@ public class PromotionService implements PromotionUseCase {
     }
 
     @Override
-    public Mono<Boolean> redeemPromotion(UUID id, String promoCode) {
-        return promotionRepository.findById(id)
-                .switchIfEmpty(Mono.error(new NotFoundException("Promotion not found: " + id)))
-                .flatMap(promo -> {
-                    if (!promo.canRedeem()) {
-                        return Mono.error(new BusinessException("Promotion is not redeemable"));
-                    }
-                    if (promo.getPromoCode() != null && !promo.getPromoCode().equalsIgnoreCase(promoCode)) {
-                        return Mono.error(new BusinessException("Invalid promo code"));
-                    }
-                    return promotionRepository.incrementUseCount(id)
-                            .thenReturn(true);
-                });
+    public Mono<Promotion> countUse(UUID id) {
+        return getPromotionById(id)
+                .filter(Promotion::canRedeem)
+                .flatMap(promo -> promotionRepository.incrementUseCount(id))
+                .filter(lignes -> lignes > 0)
+                .switchIfEmpty(Mono.error(() -> new BusinessException("Cette promotion n'est pas utilisable en ce moment.",
+                        HttpStatus.CONFLICT, "PROMOTION_UNAVAILABLE")))
+                .flatMap(lignes -> getPromotionById(id));
     }
 
     @Override
@@ -149,9 +186,8 @@ public class PromotionService implements PromotionUseCase {
 
     @Override
     public Mono<Boolean> validatePromoCode(String promoCode) {
-        return promotionRepository.findByPromoCode(promoCode)
-                .map(Promotion::canRedeem)
-                .defaultIfEmpty(false);
+        // Deux entreprises peuvent avoir choisi le même code
+        return promotionRepository.findByPromoCode(promoCode).any(Promotion::canRedeem);
     }
 
     @Override

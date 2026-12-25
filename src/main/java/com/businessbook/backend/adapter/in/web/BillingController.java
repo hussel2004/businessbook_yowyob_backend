@@ -69,7 +69,7 @@ public class BillingController {
     @Operation(summary = "Abonnement Boost", description = "Abonnement courant de l'organisation")
     public Mono<ResponseEntity<BoostSubscriptionResponse>> getBoost(@PathVariable UUID orgId) {
         return boostService.getLatestSubscription(orgId)
-                .map(BoostSubscriptionResponse::from)
+                .flatMap(this::presenter)
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.noContent().build());
     }
@@ -112,9 +112,16 @@ public class BillingController {
             @PathVariable UUID orgId,
             @PathVariable UUID paymentOrderId) {
         return boostService.confirm(orgId, paymentOrderId)
-                .map(BoostSubscriptionResponse::from)
+                .flatMap(this::presenter)
                 .map(ResponseEntity::ok)
                 .defaultIfEmpty(ResponseEntity.notFound().build());
+    }
+
+    /** Un renouvellement en attente de paiement n'efface pas la période déjà payée. */
+    private Mono<BoostSubscriptionResponse> presenter(BoostSubscriptionEntity sub) {
+        return boostService.getActiveSubscription(sub.getOrganizationId())
+                .map(actif -> BoostSubscriptionResponse.from(sub, actif.getExpiresAt()))
+                .defaultIfEmpty(BoostSubscriptionResponse.from(sub, null));
     }
 
     private KernelPaymentService.Method parseMethod(String value) {
@@ -174,9 +181,13 @@ public class BillingController {
             String status,
             boolean active,
             Instant startedAt,
-            Instant expiresAt) {
+            Instant expiresAt,
+            /** À confirmer tant que le paiement est en attente */
+            UUID paymentOrderId,
+            /** Fin de la mise en avant déjà payée, null si aucune n'est en cours */
+            Instant activeUntil) {
 
-        static BoostSubscriptionResponse from(BoostSubscriptionEntity e) {
+        static BoostSubscriptionResponse from(BoostSubscriptionEntity e, Instant activeUntil) {
             return new BoostSubscriptionResponse(
                     e.getId(),
                     e.getOrganizationId(),
@@ -186,7 +197,9 @@ public class BillingController {
                     e.getStatus(),
                     e.isCurrentlyActive(),
                     e.getStartedAt(),
-                    e.getExpiresAt());
+                    e.getExpiresAt(),
+                    e.getPaymentOrderId(),
+                    activeUntil);
         }
     }
 }

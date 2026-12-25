@@ -25,7 +25,7 @@ class ActiviteIT extends IntegrationTest {
 
     @BeforeEach
     void preparer() {
-        proprietaire = commercant();
+        proprietaire = compte();
     }
 
     @AfterEach
@@ -166,6 +166,29 @@ class ActiviteIT extends IntegrationTest {
         put(proprietaire, page(entreprise) + "/status", Map.of("paused", true)).attendre(409);
         post(proprietaire, page(entreprise) + "/activate", Map.of("template", "RESTAURANT")).attendre(200);
         assertThat(get(null, page(entreprise)).corps().get("template").asText()).isEqualTo("RESTAURANT");
+    }
+
+    @Test
+    @DisplayName("la recherche et la carte peuvent se limiter aux entreprises ouvertes en ligne")
+    void recherche() {
+        String mot = "zy" + UUID.randomUUID().toString().substring(0, 8);
+        UUID ouverte = activite(proprietaire, "Ouverte " + mot, "BOUTIQUE");
+        UUID fermee = entreprise(proprietaire, "Fermée " + mot);
+        agence(proprietaire, ouverte, "Yaoundé", 3.86, 11.52);
+        agence(proprietaire, fermee, "Yaoundé", 3.87, 11.53);
+        String liste = "/api/organizations/search?q=" + mot;
+        String carte = "/api/agencies/search?city=yaounde&q=" + mot;
+
+        assertThat(get(null, liste).attendre(200).corps().get("totalElements").asInt()).isEqualTo(2);
+        assertThat(get(null, carte).attendre(200).corps()).hasSize(2);
+        JsonNode enLigne = get(null, liste + "&online=true").attendre(200).corps().get("content");
+        assertThat(enLigne).hasSize(1);
+        assertThat(enLigne.get(0).get("id").asText()).isEqualTo(ouverte.toString());
+        assertThat(enLigne.get(0).get("acceptsOrders").asBoolean()).isTrue();
+        assertThat(get(null, carte + "&online=true").attendre(200).corps()).hasSize(1);
+
+        put(proprietaire, page(ouverte) + "/status", Map.of("paused", true)).attendre(200);
+        assertThat(get(null, liste + "&online=true").attendre(200).corps().get("content")).isEmpty();
     }
 
     @Test

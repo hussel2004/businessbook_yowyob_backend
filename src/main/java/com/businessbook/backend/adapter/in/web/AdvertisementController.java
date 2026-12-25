@@ -6,6 +6,8 @@ import com.businessbook.backend.adapter.out.persistence.advertisement.Advertisem
 import com.businessbook.backend.application.billing.AdCampaignService;
 import com.businessbook.backend.domain.billing.BillingCatalog;
 import com.businessbook.backend.infrastructure.kernel.KernelPaymentService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -30,30 +32,17 @@ public class AdvertisementController {
     private final AdCampaignService adCampaignService;
 
     /**
-     * Get a random active advertisement for visitors (public endpoint)
-     */
-    @GetMapping("/public/ads/random")
-    public Mono<ResponseEntity<AdResponse>> getRandomAd() {
-        return advertisementRepository.findRandomActiveAd()
-                .flatMap(ad -> advertisementRepository.incrementImpressions(ad.getId())
-                        .thenReturn(ad))
-                .map(this::toResponse)
-                .map(ResponseEntity::ok)
-                .defaultIfEmpty(ResponseEntity.noContent().build());
-    }
-
-    /**
      * Get active advertisements for a specific slot
      */
     @GetMapping("/ads/slot/{slot}")
-    public Flux<AdResponse> getAdsBySlot(
+    public Flux<PublicAdResponse> getAdsBySlot(
             @PathVariable String slot,
             @RequestParam(defaultValue = "1") int limit) {
         return advertisementRepository.findActiveAdsBySlot(slot)
                 .take(limit)
                 .flatMap(ad -> advertisementRepository.incrementImpressions(ad.getId())
-                        .thenReturn(ad))
-                .map(this::toResponse);
+                        .thenReturn(new PublicAdResponse(ad.getId(), ad.getTitle(), ad.getDescription(),
+                                ad.getImageUrl(), ad.getTargetUrl())));
     }
 
     /**
@@ -83,7 +72,7 @@ public class AdvertisementController {
     @PreAuthorize("isAuthenticated()")
     public Mono<ResponseEntity<AdCheckoutResponse>> checkoutAd(
             @PathVariable UUID orgId,
-            @RequestBody AdCheckoutRequest request) {
+            @Valid @RequestBody AdCheckoutRequest request) {
 
         BillingCatalog.AdPlacement placement = BillingCatalog.AdPlacement.from(request.placement())
                 .orElseThrow(() -> new ResponseStatusException(
@@ -190,16 +179,17 @@ public class AdvertisementController {
                 entity.getEndDate(),
                 entity.getIsActive(),
                 entity.getPaymentStatus(),
+                entity.getPaymentOrderId(),
                 entity.getImpressions(),
                 entity.getClicks());
     }
 
     /** Achat d'une campagne : le client choisit un emplacement et une durée, jamais un prix. */
     public record AdCheckoutRequest(
-            String title,
+            @NotBlank String title,
             String description,
             String imageUrl,
-            String targetUrl,
+            @NotBlank String targetUrl,
             String placement,
             int days,
             String method,
@@ -223,6 +213,10 @@ public class AdvertisementController {
             Boolean isActive) {
     }
 
+    /** Ce qu'un visiteur voit d'une publicité. */
+    public record PublicAdResponse(UUID id, String title, String description, String imageUrl, String targetUrl) {
+    }
+
     public record AdResponse(
             UUID id,
             UUID organizationId,
@@ -235,6 +229,8 @@ public class AdvertisementController {
             Instant endDate,
             Boolean isActive,
             String paymentStatus,
+            /** À confirmer tant que le paiement est en attente */
+            UUID paymentOrderId,
             Long impressions,
             Long clicks) {
     }

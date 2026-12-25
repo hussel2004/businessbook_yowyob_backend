@@ -17,7 +17,7 @@ public interface PostR2dbcRepository extends R2dbcRepository<PostEntity, UUID> {
     Mono<PostEntity> findBySlug(String slug);
 
     @Query("SELECT * FROM post WHERE organization_id = :organizationId AND deleted_at IS NULL " +
-            "AND (:status IS NULL OR status = :status) ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
+            "AND (:status IS NULL OR status = :status) ORDER BY COALESCE(published_at, created_at) DESC LIMIT :limit OFFSET :offset")
     Flux<PostEntity> findByOrganizationId(UUID organizationId, String status, int offset, int limit);
 
     @Query("SELECT COUNT(*) FROM post WHERE organization_id = :organizationId AND deleted_at IS NULL " +

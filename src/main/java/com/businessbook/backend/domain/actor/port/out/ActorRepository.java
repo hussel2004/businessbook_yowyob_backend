@@ -16,14 +16,14 @@ public interface ActorRepository {
 
     Mono<Actor> findByEmail(String email);
 
-    /** Nom saisi à l'inscription, gardé jusqu'à la première connexion. */
-    record SignUpNames(String firstName, String lastName, String displayName) {
+    /** Ce qui a été saisi à l'inscription, gardé jusqu'à la première connexion. */
+    record SignUp(String firstName, String lastName, String displayName, boolean business) {
     }
 
-    Mono<Void> rememberSignUp(String email, SignUpNames names);
+    Mono<Void> rememberSignUp(String email, SignUp signUp);
 
-    /** Rend le nom saisi à l'inscription et l'oublie. */
-    Mono<SignUpNames> takeSignUpNames(String email);
+    /** Rend ce qui a été saisi à l'inscription et l'oublie. */
+    Mono<SignUp> takeSignUp(String email);
 
     Mono<Actor> save(Actor actor);
 

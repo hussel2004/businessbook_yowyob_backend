@@ -23,5 +23,7 @@ public record AgencySearchResponse(
         BigDecimal longitude,
         String categoryName,
         BigDecimal averageRating,
-        Integer reviewCount) {
+        Integer reviewCount,
+        /** Commandes, réservations ou demandes de devis ouvertes sur le site */
+        Boolean acceptsOrders) {
 }

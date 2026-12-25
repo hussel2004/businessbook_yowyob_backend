@@ -39,10 +39,11 @@ class MediaServiceTest {
                 .fileName("test.jpg")
                 .build();
 
+        when(mediaRepository.nextDisplayOrder("ORGANIZATION", media.getMediableId())).thenReturn(Mono.just(3));
         when(mediaRepository.create(any(Media.class))).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
 
         StepVerifier.create(mediaService.uploadMedia(media))
-                .expectNextMatches(saved -> saved.getId() != null && saved.getCreatedAt() != null)
+                .expectNextMatches(saved -> saved.getId() != null && saved.getCreatedAt() != null && saved.getDisplayOrder() == 3)
                 .verifyComplete();
     }
 

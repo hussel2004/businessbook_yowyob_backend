@@ -25,5 +25,5 @@ public interface BoostSubscriptionR2dbcRepository extends R2dbcRepository<BoostS
             + "AND (expires_at IS NULL OR expires_at > NOW())")
     Flux<BoostSubscriptionEntity> findAllActive();
 
-    Mono<BoostSubscriptionEntity> findByPaymentOrderId(UUID paymentOrderId);
+    Mono<BoostSubscriptionEntity> findFirstByPaymentOrderId(UUID paymentOrderId);
 }

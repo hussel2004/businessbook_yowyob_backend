@@ -20,7 +20,7 @@ class AvisIT extends IntegrationTest {
 
     @BeforeEach
     void preparer() {
-        proprietaire = commercant();
+        proprietaire = compte();
         cliente = compte();
         entreprise = entreprise(proprietaire, "Avis " + UUID.randomUUID());
         avis = post(cliente, "/api/organizations/" + entreprise + "/reviews", Map.of(

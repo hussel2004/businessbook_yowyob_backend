@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -58,7 +59,7 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
     @Override
     public Flux<BusinessCategory> getChildren(UUID parentId) {
         log.debug("Fetching children for category: {}", parentId);
-        return categoryRepository.findByParentId(parentId);
+        return categoryRepository.findByParentId(parentId).filter(child -> !Boolean.FALSE.equals(child.getIsActive()));
     }
 
     @Override
@@ -105,17 +106,24 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
         category.setCreatedAt(Instant.now());
         category.setUpdatedAt(Instant.now());
 
-        return level(category.getParentId()).flatMap(level -> {
-            category.setLevel(level);
-            return categoryRepository.save(category);
-        });
+        return placer(category, category.getParentId()).flatMap(categoryRepository::save);
     }
 
-    private Mono<Integer> level(UUID parentId) {
-        return parentId == null ? Mono.just(0)
-                : categoryRepository.findById(parentId)
-                        .switchIfEmpty(Mono.error(new NotFoundException("Category not found: " + parentId)))
-                        .map(parent -> (parent.getLevel() == null ? 0 : parent.getLevel()) + 1);
+    /** Range une catégorie au premier niveau, ou sous une catégorie du premier niveau : la recherche ne va pas plus bas. */
+    private Mono<BusinessCategory> placer(BusinessCategory category, UUID parentId) {
+        category.setParentId(parentId);
+        category.setLevel(parentId == null ? 0 : 1);
+        if (parentId == null) {
+            return Mono.just(category);
+        }
+        return categoryRepository.findById(parentId)
+                .switchIfEmpty(Mono.error(new NotFoundException("Category not found: " + parentId)))
+                .filter(parent -> parent.getParentId() == null && !parent.getId().equals(category.getId()))
+                .switchIfEmpty(Mono.error(new ValidationException("Choisissez une catégorie du premier niveau")))
+                .then(categoryRepository.findByParentId(category.getId()).hasElements())
+                .flatMap(contientDesSousCategories -> contientDesSousCategories
+                        ? Mono.error(new ConflictException("Cette catégorie contient des sous-catégories : elle reste au premier niveau"))
+                        : Mono.just(category));
     }
 
     private static boolean estVide(String texte) {
@@ -134,7 +142,7 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
         return categoryRepository.findById(category.getId())
                 .switchIfEmpty(Mono.error(new NotFoundException("Category not found: " + category.getId())))
                 .flatMap(existing -> {
-                    // Un champ absent de la demande garde sa valeur
+                    // Un champ absent de la demande garde sa valeur, sauf la catégorie parente : absente, c'est le premier niveau
                     if (!estVide(category.getName())) existing.setName(category.getName());
                     if (!estVide(category.getSlug())) existing.setSlug(slug(category.getSlug()));
                     if (category.getDescription() != null) existing.setDescription(category.getDescription());
@@ -143,10 +151,11 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
                     if (category.getImageUrl() != null) existing.setImageUrl(category.getImageUrl());
                     if (category.getDisplayOrder() != null) existing.setDisplayOrder(category.getDisplayOrder());
                     if (category.getIsActive() != null) existing.setIsActive(category.getIsActive());
-                    if (category.getParentId() != null) existing.setParentId(category.getParentId());
                     existing.setUpdatedAt(Instant.now());
 
-                    return categoryRepository.save(existing);
+                    return (Objects.equals(existing.getParentId(), category.getParentId())
+                            ? Mono.just(existing) : placer(existing, category.getParentId()))
+                            .flatMap(categoryRepository::save);
                 });
     }
 
@@ -156,8 +165,11 @@ public class CategoryService implements CategoryUseCase, OrganizationCategoryUse
         log.info("Deleting category: {}", id);
         return organizationCategoryRepository.countByCategoryId(id)
                 .flatMap(nombre -> nombre > 0
-                        ? Mono.<Void>error(new ConflictException("Cette catégorie est utilisée par " + nombre
+                        ? Mono.<Boolean>error(new ConflictException("Cette catégorie est utilisée par " + nombre
                                 + " entreprise(s). Désactivez-la plutôt que de la supprimer."))
+                        : categoryRepository.findByParentId(id).hasElements())
+                .flatMap(contientDesSousCategories -> contientDesSousCategories
+                        ? Mono.error(new ConflictException("Cette catégorie contient des sous-catégories : déplacez-les ou supprimez-les d'abord"))
                         : categoryRepository.delete(id));
     }
 

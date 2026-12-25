@@ -40,6 +40,8 @@ public class OrganizationSearchController {
                         @RequestParam(required = false) BigDecimal lng,
                         @RequestParam(required = false, defaultValue = "10.0") Double radius,
                         @RequestParam(required = false) Boolean verified,
+                        @RequestParam(required = false) Boolean online,
+                        @RequestParam(required = false) Boolean featured,
                         @RequestParam(required = false) String sort,
                         @RequestParam(defaultValue = "0") int page,
                         @RequestParam(defaultValue = "20") int size) {
@@ -54,6 +56,8 @@ public class OrganizationSearchController {
                                 .longitude(longitude)
                                 .radiusKm(radius)
                                 .isVerified(verified)
+                                .acceptsOrders(online)
+                                .isFeatured(featured)
                                 .sort(sort)
                                 .page(Math.max(page, 0))
                                 .size(Math.min(Math.max(size, 1), 100))

@@ -72,36 +72,37 @@ class PromotionServiceTest {
     }
 
     @Nested
-    @DisplayName("redeemPromotion")
-    class RedeemPromotion {
+    @DisplayName("countUse")
+    class CountUse {
         @Test
-        @DisplayName("Should redeem valid promotion")
-        void redeem_success() {
+        @DisplayName("Should count one use")
+        void count_success() {
             when(promotionRepository.findById(promoId)).thenReturn(Mono.just(testPromotion));
-            when(promotionRepository.incrementUseCount(promoId)).thenReturn(Mono.empty());
+            when(promotionRepository.incrementUseCount(promoId)).thenReturn(Mono.just(1));
 
-            StepVerifier.create(promotionService.redeemPromotion(promoId, "SAVE20"))
-                    .expectNext(true)
+            StepVerifier.create(promotionService.countUse(promoId))
+                    .expectNext(testPromotion)
                     .verifyComplete();
         }
 
         @Test
-        @DisplayName("Should fail when code is invalid")
-        void redeem_invalidCode() {
+        @DisplayName("Should fail once the last use is taken")
+        void count_limitReached() {
             when(promotionRepository.findById(promoId)).thenReturn(Mono.just(testPromotion));
+            when(promotionRepository.incrementUseCount(promoId)).thenReturn(Mono.just(0));
 
-            StepVerifier.create(promotionService.redeemPromotion(promoId, "WRONG"))
+            StepVerifier.create(promotionService.countUse(promoId))
                     .expectError(BusinessException.class)
                     .verify();
         }
 
         @Test
-        @DisplayName("Should fail when not redeemable (expired/max uses)")
-        void redeem_notRedeemable() {
-            testPromotion.setStatus(Promotion.STATUS_EXPIRED);
+        @DisplayName("Should fail when the promotion is not running")
+        void count_notRunning() {
+            testPromotion.setStatus(Promotion.STATUS_PAUSED);
             when(promotionRepository.findById(promoId)).thenReturn(Mono.just(testPromotion));
 
-            StepVerifier.create(promotionService.redeemPromotion(promoId, "SAVE20"))
+            StepVerifier.create(promotionService.countUse(promoId))
                     .expectError(BusinessException.class)
                     .verify();
         }

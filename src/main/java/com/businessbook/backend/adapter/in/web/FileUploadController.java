@@ -1,6 +1,8 @@
 package com.businessbook.backend.adapter.in.web;
 
+import com.businessbook.backend.domain.verification.port.out.VerificationDocumentRepository;
 import com.businessbook.backend.infrastructure.kernel.KernelFileStorageService;
+import com.businessbook.backend.infrastructure.security.OrganizationAccess;
 import com.businessbook.backend.infrastructure.storage.FileUploadService;
 import com.businessbook.backend.infrastructure.storage.LocalFileCacheService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,6 +32,8 @@ public class FileUploadController {
     private final FileUploadService fileUploadService;
     private final KernelFileStorageService kernelFileStorageService;
     private final LocalFileCacheService localFileCache;
+    private final VerificationDocumentRepository verificationDocuments;
+    private final OrganizationAccess organizationAccess;
 
     /**
      * Lecture d'un fichier stocké via kernel-core (MinIO).
@@ -40,19 +44,30 @@ public class FileUploadController {
      * en 403. On ne retombe sur le kernel que si la copie locale est absente (fichier antérieur au
      * cache, ou volume réinitialisé) — dans ce cas la lecture ne réussira que si un JWT est présent.
      *
+     * <p>Une pièce déposée pour la vérification n'est lisible que par l'entreprise et l'administration.
+     *
      * <p>GET /api/uploads/kernel/{fileId}
      */
     @GetMapping("/kernel/{fileId}")
     @Operation(summary = "Get kernel-stored file", description = "Read a file stored via kernel-core (local cache first)")
     public Mono<ResponseEntity<Object>> getKernelFile(@PathVariable UUID fileId) {
+        return verificationDocuments.findOrganizationByFile(FileUploadService.LECTURE + fileId)
+                .flatMap(entreprise -> organizationAccess.exiger(entreprise, OrganizationAccess.Droit.EDITER)
+                        .thenReturn(CacheControl.noStore()))
+                .defaultIfEmpty(CacheControl.maxAge(Duration.ofDays(1)).cachePublic())
+                .flatMap(cache -> lire(fileId, cache));
+    }
+
+    private Mono<ResponseEntity<Object>> lire(UUID fileId, CacheControl cache) {
         return localFileCache.find(fileId)
                 .map(resource -> Mono.just(ResponseEntity.ok()
                         .contentType(MediaTypeFactory.getMediaType(resource).orElse(MediaType.APPLICATION_OCTET_STREAM))
-                        .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePublic())
+                        .cacheControl(cache)
                         .body((Object) resource)))
                 .orElseGet(() -> kernelFileStorageService.fetchFileContent(fileId)
                         .map(response -> ResponseEntity.status(response.getStatusCode())
                                 .headers(response.getHeaders())
+                                .cacheControl(response.getStatusCode().is2xxSuccessful() ? cache : CacheControl.noStore())
                                 .body((Object) response.getBody())));
     }
 
@@ -86,19 +101,5 @@ public class FileUploadController {
                 .map(url -> Map.of(
                         "url", url,
                         "filename", file.filename()));
-    }
-
-    /**
-     * Delete a file.
-     * DELETE /api/uploads/{category}/{filename}
-     */
-    @DeleteMapping("/{category}/{filename}")
-    @Operation(summary = "Delete file", description = "Delete an uploaded file")
-    public Mono<Map<String, Boolean>> deleteFile(
-            @PathVariable String category,
-            @PathVariable String filename) {
-
-        return fileUploadService.delete(filename, category)
-                .map(deleted -> Map.of("deleted", deleted));
     }
 }

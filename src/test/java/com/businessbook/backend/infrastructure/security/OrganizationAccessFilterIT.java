@@ -55,7 +55,7 @@ class OrganizationAccessFilterIT extends IntegrationTest {
 
     @BeforeEach
     void preparer() {
-        proprietaire = commercant();
+        proprietaire = compte();
         inconnu = compte();
         entreprise = entreprise(proprietaire, "Garde " + UUID.randomUUID());
     }

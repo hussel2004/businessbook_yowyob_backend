@@ -47,6 +47,10 @@ public class ActorService implements ActorUseCase {
                     if (update.getLastName() != null) {
                         existing.setLastName(update.getLastName());
                     }
+                    // Une adresse vide retire la photo ; un champ absent ne change rien
+                    if (update.getAvatarUrl() != null) {
+                        existing.setAvatarUrl(update.getAvatarUrl().isBlank() ? null : update.getAvatarUrl());
+                    }
                     if (update.getBio() != null) {
                         existing.setBio(update.getBio());
                     }
@@ -94,26 +98,26 @@ public class ActorService implements ActorUseCase {
                 .onErrorResume(DataIntegrityViolationException.class, e -> actorRepository.findByUserId(userId));
     }
 
-    /** L'adresse vient du kernel, le nom de l'inscription ; ce que l'utilisateur a déjà saisi est conservé. */
+    /** L'adresse vient du kernel, le nom et le type de compte de l'inscription ; ce qui est déjà saisi est conservé. */
     private Mono<Actor> completeIdentity(Actor actor) {
         if (actor.getEmail() != null) {
             return Mono.just(actor);
         }
         return kernelSyncPort.currentAccount()
-                .flatMap(account -> actorRepository.takeSignUpNames(account.email())
-                        .defaultIfEmpty(new ActorRepository.SignUpNames(null, null, null))
-                        .flatMap(names -> {
+                .flatMap(account -> actorRepository.takeSignUp(account.email())
+                        .defaultIfEmpty(new ActorRepository.SignUp(null, null, null, false))
+                        .flatMap(signUp -> {
                             actor.setEmail(account.email());
                             if (actor.getFirstName() == null && actor.getLastName() == null) {
-                                actor.setFirstName(names.firstName());
-                                actor.setLastName(names.lastName());
+                                actor.setFirstName(signUp.firstName());
+                                actor.setLastName(signUp.lastName());
                             }
                             if (actor.getDisplayName() == null) {
-                                actor.setDisplayName(names.displayName() != null ? names.displayName()
+                                actor.setDisplayName(signUp.displayName() != null ? signUp.displayName()
                                         : publicName(account.username()));
                             }
                             actor.setUpdatedAt(Instant.now());
-                            return actorRepository.save(actor);
+                            return signUp.business() ? openBusinessAccount(actor) : actorRepository.save(actor);
                         }))
                 .onErrorResume(ex -> {
                     log.warn("Kernel account lookup failed for actor {} — login proceeds: {}", actor.getId(), ex.getMessage());
@@ -144,26 +148,24 @@ public class ActorService implements ActorUseCase {
     }
 
     @Override
-    public Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName) {
-        return actorRepository.rememberSignUp(email, new ActorRepository.SignUpNames(firstName, lastName, displayName));
+    public Mono<Void> rememberSignUp(String email, String firstName, String lastName, String displayName, boolean business) {
+        return actorRepository.rememberSignUp(email, new ActorRepository.SignUp(firstName, lastName, displayName, business));
     }
 
     @Override
     public Mono<Actor> becomeBusinessOwner(UUID userId) {
-        return getOrCreateActor(userId)
-                .flatMap(actor -> {
-                    // Idempotent : même si déjà BUSINESS localement, on retente le relâchement des
-                    // exigences d'approbation kernel (no-op si déjà fait) — permet de rattraper les
-                    // comptes passés business owner avant l'introduction de ce mécanisme.
-                    Mono<Actor> ensureBusiness = actor.getAccountType() == AccountType.BUSINESS
-                            ? Mono.just(actor)
-                            : Mono.defer(() -> {
-                                actor.setAccountType(AccountType.BUSINESS);
-                                actor.setUpdatedAt(Instant.now());
-                                return actorRepository.save(actor);
-                            });
-                    return ensureBusiness.flatMap(saved -> kernelSyncPort.relaxTenantApprovalRequirements().thenReturn(saved));
-                });
+        return getOrCreateActor(userId).flatMap(this::openBusinessAccount);
+    }
+
+    /**
+     * Idempotent : même si le compte est déjà professionnel, on retente le relâchement des exigences
+     * d'approbation du kernel, sans effet si c'est déjà fait.
+     */
+    private Mono<Actor> openBusinessAccount(Actor actor) {
+        actor.setAccountType(AccountType.BUSINESS);
+        actor.setUpdatedAt(Instant.now());
+        return actorRepository.save(actor)
+                .flatMap(saved -> kernelSyncPort.relaxTenantApprovalRequirements().thenReturn(saved));
     }
 
     private String resolveActorName(Actor actor) {
@@ -172,17 +174,5 @@ public class ActorService implements ActorUseCase {
         }
         String full = actor.getFullName();
         return (full != null && !full.isBlank()) ? full : "BusinessBook User";
-    }
-
-    @Override
-    public Mono<Actor> updateAvatar(UUID userId, String avatarUrl, String thumbnailUrl) {
-        return actorRepository.findByUserId(userId)
-                .switchIfEmpty(Mono.error(new NotFoundException("Actor profile not found for user: " + userId)))
-                .flatMap(existing -> {
-                    existing.setAvatarUrl(avatarUrl);
-                    existing.setAvatarThumbnailUrl(thumbnailUrl);
-                    existing.setUpdatedAt(Instant.now());
-                    return actorRepository.save(existing);
-                });
     }
 }

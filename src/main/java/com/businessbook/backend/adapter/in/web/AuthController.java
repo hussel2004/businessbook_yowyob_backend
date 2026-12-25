@@ -29,32 +29,20 @@ public class AuthController {
     private final ActivityRepository activities;
 
     /**
-     * Étape 0 (optionnelle) — vérifie si le compte existe.
-     * POST /api/auth/identify
-     */
-    @PostMapping("/identify")
-    public Mono<Object> identify(@Valid @RequestBody IdentifyRequest request) {
-        return kernelAuthService.identify(request);
-    }
-
-    /**
-     * Étape 1 — découverte des contextes (tenants) à partir de email+password.
-     * Le kernel résout lui-même les tenants : aucun X-Tenant-Id codé en dur côté client.
+     * Comptes ouverts par cette adresse et ce mot de passe.
      * POST /api/auth/discover-contexts
      */
     @PostMapping("/discover-contexts")
-    public Mono<KernelAuthService.KernelWrapper<DiscoverContextsResponse>> discoverContexts(
-            @Valid @RequestBody DiscoverContextsRequest request) {
+    public Mono<DiscoverContextsResponse> discoverContexts(@Valid @RequestBody DiscoverContextsRequest request) {
         return kernelAuthService.discoverContexts(request);
     }
 
     /**
-     * Étape 2 — sélection du contexte, retourne le JWT final.
+     * Ouvre la session du compte choisi : rend le jeton du kernel, valable le temps qu'il indique.
      * POST /api/auth/select-context
      */
     @PostMapping("/select-context")
-    public Mono<KernelAuthService.KernelWrapper<SelectContextResponse>> selectContext(
-            @Valid @RequestBody SelectContextRequest request) {
+    public Mono<SelectContextResponse> selectContext(@Valid @RequestBody SelectContextRequest request) {
         return kernelAuthService.selectContext(request);
     }
 
@@ -81,80 +69,54 @@ public class AuthController {
     }
 
     /**
-     * Création de compte — proxy vers kernel sign-up (nouveau tenant owner).
+     * Crée le compte dans le kernel, qui envoie le lien de confirmation, et garde le nom pour la première connexion.
      * POST /api/auth/sign-up
      */
     @PostMapping("/sign-up")
-    public Mono<Object> signUp(@Valid @RequestBody RegisterRequest request) {
+    @ResponseStatus(HttpStatus.CREATED)
+    public Mono<Void> signUp(@Valid @RequestBody RegisterRequest request) {
         return kernelAuthService.signUp(request)
-                .flatMap(reponse -> actorUseCase.rememberSignUp(request.email(), request.firstName(), request.lastName(),
-                                request.displayName())
-                        .onErrorComplete()
-                        .thenReturn(reponse));
+                .then(actorUseCase.rememberSignUp(request.email(), request.firstName(), request.lastName(),
+                        request.displayName(), "BUSINESS".equals(request.accountType())).onErrorComplete());
     }
 
     /**
-     * Étape 1/3 — découvre les comptes correspondant à cet email (potentiellement dans plusieurs
-     * tenants) et émet un selectionToken. N'envoie PAS encore d'email.
+     * Envoie un lien pour choisir un nouveau mot de passe. Même réponse que l'adresse soit connue ou non.
      * POST /api/auth/forgot-password
      */
     @PostMapping("/forgot-password")
-    public Mono<KernelAuthService.KernelWrapper<ForgotPasswordResponse>> forgotPassword(
-            @Valid @RequestBody ForgotPasswordRequest request) {
-        return kernelAuthService.forgotPassword(request);
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> forgotPassword(@Valid @RequestBody EmailRequest request) {
+        return kernelAuthService.sendPasswordReset(request.email());
     }
 
     /**
-     * Étape 2/3 — sélectionne le compte à réinitialiser parmi ceux renvoyés par forgot-password ;
-     * déclenche l'envoi effectif de l'email de réinitialisation par le kernel.
-     * POST /api/auth/password-reset/issue
-     */
-    @PostMapping("/password-reset/issue")
-    public Mono<KernelAuthService.KernelWrapper<IssuedAuthChallengeResponse>> issuePasswordReset(
-            @Valid @RequestBody IssuePasswordResetRequest request) {
-        return kernelAuthService.issuePasswordReset(request);
-    }
-
-    /**
-     * Étape 3/3 — réinitialisation du mot de passe avec le token reçu par email.
+     * Enregistre le nouveau mot de passe avec le jeton reçu par e-mail.
      * POST /api/auth/reset-password
      */
     @PostMapping("/reset-password")
-    public Mono<KernelAuthService.KernelWrapper<Object>> resetPassword(
-            @Valid @RequestBody ResetPasswordRequest request) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
         return kernelAuthService.resetPassword(request);
     }
 
     /**
-     * Confirme la vérification d'email via le token reçu par email (verificationToken).
+     * Confirme l'adresse avec le jeton reçu par e-mail.
      * POST /api/auth/email-verification/confirm
      */
     @PostMapping("/email-verification/confirm")
-    public Mono<KernelAuthService.KernelWrapper<Object>> confirmEmailVerification(
-            @Valid @RequestBody ConfirmEmailVerificationRequest request) {
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public Mono<Void> confirmEmailVerification(@Valid @RequestBody ConfirmEmailVerificationRequest request) {
         return kernelAuthService.confirmEmailVerification(request);
     }
 
     /**
-     * Renvoi de l'email de vérification pour un utilisateur non connecté (mode strict — pas de
-     * session tant que l'email n'est pas vérifié). Le tenantId doit avoir été découvert au
-     * préalable via POST /api/auth/forgot-password (retourne les contexts par principal).
+     * Renvoie le lien de confirmation. Même réponse que l'adresse soit connue ou non.
      * POST /api/auth/email-verification/resend
      */
     @PostMapping("/email-verification/resend")
-    public Mono<KernelAuthService.KernelWrapper<IssuedAuthChallengeResponse>> resendEmailVerification(
-            @Valid @RequestBody ResendEmailVerificationRequest request) {
-        return kernelAuthService.resendEmailVerification(request.email(), request.tenantId());
-    }
-
-    /**
-     * Logout : côté kernel les tokens sont stateless (TTL 900s).
-     * Le client doit simplement supprimer son token local.
-     * POST /api/auth/logout
-     */
-    @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public Mono<Void> logout() {
-        return Mono.empty();
+    public Mono<Void> resendEmailVerification(@Valid @RequestBody EmailRequest request) {
+        return kernelAuthService.sendEmailVerification(request.email());
     }
 }

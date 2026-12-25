@@ -177,4 +177,10 @@
     <!-- Pont avec Business Core : activité ouverte par le commerçant, commandes, réservations et devis -->
     <include file="db/changelog/v2.0/011-activity-orders.xml"/>
 
+    <!-- Type de compte choisi à l'inscription, appliqué à la première connexion -->
+    <include file="db/changelog/v2.0/012-signup-account-type.xml"/>
+
+    <!-- Photos des catégories allégées pour les téléphones -->
+    <include file="db/changelog/v2.0/013-category-images-to-webp.xml"/>
+
 </databaseChangeLog>

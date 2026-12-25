@@ -22,5 +22,4 @@ public class UpdatePromotionRequest {
     private Instant startDate;
     private Instant endDate;
     private Integer maxUses;
-    private Boolean isFeatured;
 }

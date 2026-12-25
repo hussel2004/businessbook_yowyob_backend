@@ -34,7 +34,7 @@ public class CategoryController {
             @RequestParam(required = false, defaultValue = "false") boolean tree) {
         if (tree) {
             return categoryUseCase.getRootCategories()
-                    .flatMap(this::enrichWithChildren);
+                    .flatMapSequential(this::enrichWithChildren);
         }
         return categoryUseCase.getAllCategories()
                 .map(this::toResponse);
@@ -95,7 +95,6 @@ public class CategoryController {
                 category.getImageUrl(),
                 category.getLevel(),
                 category.getOrganizationCount(),
-                category.hasChildren(),
                 children);
     }
 }

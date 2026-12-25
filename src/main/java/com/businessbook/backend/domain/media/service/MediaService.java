@@ -30,9 +30,6 @@ public class MediaService implements MediaUseCase {
         media.setId(UUID.randomUUID());
         media.setCreatedAt(Instant.now());
 
-        if (media.getDisplayOrder() == null) {
-            media.setDisplayOrder(0);
-        }
         if (media.getIsCover() == null) {
             media.setIsCover(false);
         }
@@ -40,7 +37,12 @@ public class MediaService implements MediaUseCase {
             media.setIsPublic(true);
         }
 
-        return mediaRepository.create(media);
+        return Mono.justOrEmpty(media.getDisplayOrder())
+                .switchIfEmpty(Mono.defer(() -> mediaRepository.nextDisplayOrder(media.getMediableType(), media.getMediableId())))
+                .flatMap(rang -> {
+                    media.setDisplayOrder(rang);
+                    return mediaRepository.create(media);
+                });
     }
 
     @Override
@@ -102,7 +104,7 @@ public class MediaService implements MediaUseCase {
                 .flatMap(tuple -> {
                     int order = tuple.getT1().intValue();
                     UUID mediaId = tuple.getT2();
-                    return mediaRepository.updateDisplayOrder(mediaId, order);
+                    return mediaRepository.updateDisplayOrder(mediaId, mediableType, mediableId, order);
                 })
                 .then();
     }

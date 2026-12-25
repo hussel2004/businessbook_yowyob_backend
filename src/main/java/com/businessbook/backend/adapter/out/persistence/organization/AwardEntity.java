@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
+import org.springframework.data.domain.Persistable;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
@@ -19,7 +21,7 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Table("organization_award")
-public class AwardEntity {
+public class AwardEntity implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -44,4 +46,14 @@ public class AwardEntity {
 
     @Column("updated_at")
     private Instant updatedAt;
+
+    /** L'identifiant est choisi par l'application : sans ce drapeau, l'ajout serait pris pour une modification. */
+    @Transient
+    @Builder.Default
+    private boolean isNew = false;
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
 }

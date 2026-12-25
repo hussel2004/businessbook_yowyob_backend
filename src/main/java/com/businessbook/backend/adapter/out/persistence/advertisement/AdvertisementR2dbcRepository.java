@@ -25,9 +25,6 @@ public interface AdvertisementR2dbcRepository extends R2dbcRepository<Advertisem
     @Query("SELECT a.* FROM advertisement a WHERE a.slot = :slot AND" + DIFFUSEE + " ORDER BY RANDOM()")
     Flux<AdvertisementEntity> findActiveAdsBySlot(String slot);
 
-    @Query("SELECT a.* FROM advertisement a WHERE" + DIFFUSEE + " ORDER BY RANDOM() LIMIT 1")
-    Mono<AdvertisementEntity> findRandomActiveAd();
-
     @Modifying
     @Query("UPDATE advertisement SET impressions = impressions + 1 WHERE id = :id")
     Mono<Integer> incrementImpressions(UUID id);

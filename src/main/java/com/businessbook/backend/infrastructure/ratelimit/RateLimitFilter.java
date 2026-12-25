@@ -43,8 +43,7 @@ public class RateLimitFilter implements WebFilter {
         String clientId = getClientIdentifier(exchange);
 
         // Connexion, inscription, mot de passe oublié
-        if (path.startsWith("/api/auth/") && HttpMethod.POST.equals(exchange.getRequest().getMethod())
-                && !path.equals("/api/auth/logout")) {
+        if (path.startsWith("/api/auth/") && HttpMethod.POST.equals(exchange.getRequest().getMethod())) {
             return rateLimitService.checkLoginRateLimit(clientId)
                     .flatMap(result -> handleRateLimitResult(exchange, chain, result));
         }

@@ -2,7 +2,6 @@ package com.businessbook.backend.adapter.in.web;
 
 import com.businessbook.backend.adapter.in.web.dto.ActorResponse;
 import com.businessbook.backend.adapter.in.web.dto.UpdateActorRequest;
-import com.businessbook.backend.adapter.in.web.dto.UploadAvatarRequest;
 import com.businessbook.backend.domain.actor.model.Actor;
 import com.businessbook.backend.domain.actor.service.ActorService;
 import com.businessbook.backend.infrastructure.security.AuthenticatedUser;
@@ -51,6 +50,7 @@ public class ActorController {
                 .displayName(request.displayName())
                 .firstName(request.firstName())
                 .lastName(request.lastName())
+                .avatarUrl(request.avatarUrl())
                 .bio(request.bio())
                 .city(request.city())
                 .countryCode(request.countryCode())
@@ -63,17 +63,6 @@ public class ActorController {
     }
 
     /**
-     * Self-service upgrade to business owner, so the current user can create organizations.
-     * POST /api/actors/me/become-business-owner
-     */
-    @PostMapping("/me/become-business-owner")
-    @Operation(summary = "Become a business owner", description = "Upgrade the current authenticated user to a business owner account")
-    public Mono<ActorResponse> becomeBusinessOwner(@AuthenticationPrincipal AuthenticatedUser user) {
-        return actorService.becomeBusinessOwner(user.getId())
-                .map(this::toResponse);
-    }
-
-    /**
      * Get a public actor profile by ID.
      * GET /api/actors/{id}
      */
@@ -81,20 +70,6 @@ public class ActorController {
     @Operation(summary = "Get public profile", description = "Get a public actor profile by ID")
     public Mono<ActorResponse> getPublicProfile(@PathVariable UUID id) {
         return actorService.getPublicProfile(id)
-                .map(this::toResponse);
-    }
-
-    /**
-     * Upload/update avatar for current user's profile.
-     * POST /api/actors/me/avatar
-     */
-    @PostMapping("/me/avatar")
-    @Operation(summary = "Update avatar", description = "Upload or update avatar for the current user's profile")
-    public Mono<ActorResponse> updateAvatar(
-            @AuthenticationPrincipal AuthenticatedUser user,
-            @Valid @RequestBody UploadAvatarRequest request) {
-        return actorService.getOrCreateActor(user.getId())
-                .then(actorService.updateAvatar(user.getId(), request.avatarUrl(), request.thumbnailUrl()))
                 .map(this::toResponse);
     }
 

@@ -47,18 +47,4 @@ public class BusinessCategory {
     // Audit
     private Instant createdAt;
     private Instant updatedAt;
-
-    /**
-     * Check if this is a root category.
-     */
-    public boolean isRoot() {
-        return parentId == null;
-    }
-
-    /**
-     * Check if this category has children.
-     */
-    public boolean hasChildren() {
-        return path != null && !path.isEmpty();
-    }
 }

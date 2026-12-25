@@ -11,11 +11,17 @@ import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.DANS_CATEGORIE;
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.EN_LIGNE;
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.MISE_EN_AVANT;
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.contient;
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.normaliser;
+import static com.businessbook.backend.adapter.out.persistence.organization.OrganizationSql.sansAccent;
 
 /** Recherche publique de l'annuaire, en SQL : aucune dépendance à un moteur externe. */
 @Repository
@@ -26,12 +32,6 @@ public class OrganizationR2dbcRepositoryImpl implements OrganizationRepositoryCu
 
     /** Seules les entreprises visibles : ni supprimées, ni suspendues par l'administration. */
     private static final String VISIBLE = "o.deleted_at IS NULL AND COALESCE(o.status, 'pending') <> 'suspended'";
-
-    /** Mise en avant payée (Boost) ou accordée par l'administration, tant qu'elle n'a pas expiré. */
-    private static final String MISE_EN_AVANT = """
-            (EXISTS (SELECT 1 FROM boost_subscription b WHERE b.organization_id = o.id
-                     AND b.status = 'ACTIVE' AND b.expires_at > now())
-             OR (o.is_featured = true AND (o.featured_until IS NULL OR o.featured_until > now())))""";
 
     private static final String NOTE = """
             (SELECT rs.average_rating FROM review_stats rs
@@ -112,11 +112,8 @@ public class OrganizationR2dbcRepositoryImpl implements OrganizationRepositoryCu
             }
         }
 
-        // Le site envoie le slug, d'autres clients l'identifiant.
         if (StringUtils.hasText(criteria.getCategoryId())) {
-            sql.append(" AND EXISTS (SELECT 1 FROM organization_category oc JOIN business_category bc")
-                    .append(" ON bc.id = oc.category_id WHERE oc.organization_id = o.id")
-                    .append(" AND (LOWER(bc.slug) = LOWER(:categorie) OR CAST(bc.id AS text) = LOWER(:categorie)))");
+            sql.append(" AND ").append(DANS_CATEGORIE);
             parametres.put("categorie", criteria.getCategoryId().trim());
         }
 
@@ -136,6 +133,9 @@ public class OrganizationR2dbcRepositoryImpl implements OrganizationRepositoryCu
         }
         if (Boolean.TRUE.equals(criteria.getIsFeatured())) {
             sql.append(" AND ").append(MISE_EN_AVANT);
+        }
+        if (Boolean.TRUE.equals(criteria.getAcceptsOrders())) {
+            sql.append(" AND ").append(EN_LIGNE);
         }
         return sql.toString();
     }
@@ -159,19 +159,5 @@ public class OrganizationR2dbcRepositoryImpl implements OrganizationRepositoryCu
 
     private DatabaseClient.GenericExecuteSpec executer(String sql, Map<String, Object> parametres) {
         return databaseClient.sql(sql).bindValues(parametres);
-    }
-
-    /** Équivalent SQL de {@link #normaliser}, sans exiger l'extension « unaccent » du serveur. */
-    private static String sansAccent(String expression) {
-        return "translate(lower(" + expression + "), 'àâäáãåéèêëíìîïóòôöõúùûüçñ', 'aaaaaaeeeeiiiiooooouuuucn')";
-    }
-
-    private static String normaliser(String texte) {
-        return Normalizer.normalize(texte.trim().toLowerCase(Locale.ROOT), Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-    }
-
-    /** « % » et « _ » saisis par l'utilisateur sont du texte, pas des jokers. */
-    private static String contient(String texte) {
-        return "%" + normaliser(texte).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 }

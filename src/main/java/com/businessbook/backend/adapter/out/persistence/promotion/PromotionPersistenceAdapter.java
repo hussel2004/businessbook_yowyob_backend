@@ -46,7 +46,7 @@ public class PromotionPersistenceAdapter implements PromotionRepository {
     }
 
     @Override
-    public Mono<Promotion> findByPromoCode(String promoCode) {
+    public Flux<Promotion> findByPromoCode(String promoCode) {
         return promotionR2dbcRepository.findByPromoCode(promoCode)
                 .map(promotionMapper::toDomain);
     }

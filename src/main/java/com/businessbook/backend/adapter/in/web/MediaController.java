@@ -72,7 +72,7 @@ public class MediaController {
 
                                         return currentActor.requireId()
                                                         .flatMap(actorId -> fileUploadService
-                                                                        .store(filePart, "organizations/"
+                                                                        .storeImage(filePart, "organizations/"
                                                                                         + organizationId + "/media")
                                                                         .flatMap(url -> {
                                                                                 Media media = Media.builder()

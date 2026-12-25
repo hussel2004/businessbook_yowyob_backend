@@ -2,6 +2,8 @@ package com.businessbook.backend.domain.actor.service;
 
 import com.businessbook.backend.domain.actor.model.Actor;
 import com.businessbook.backend.domain.actor.port.out.ActorRepository;
+import com.businessbook.backend.domain.actor.port.out.KernelActorSyncPort;
+import com.businessbook.backend.domain.user.model.AccountType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -23,8 +25,30 @@ class ActorServiceTest {
     @Mock
     private ActorRepository actorRepository;
 
+    @Mock
+    private KernelActorSyncPort kernelSyncPort;
+
     @InjectMocks
     private ActorService actorService;
+
+    @Test
+    @DisplayName("la première connexion reprend le nom et le type de compte choisis à l'inscription")
+    void premiereConnexion() {
+        UUID userId = UUID.randomUUID();
+        Actor actor = Actor.builder().id(UUID.randomUUID()).userId(userId).accountType(AccountType.VISITOR)
+                .kernelBusinessActorId(UUID.randomUUID()).build();
+        when(actorRepository.findByUserId(userId)).thenReturn(Mono.just(actor));
+        when(actorRepository.save(any(Actor.class))).thenAnswer(i -> Mono.just(i.getArgument(0)));
+        when(kernelSyncPort.currentAccount()).thenReturn(Mono.just(new KernelActorSyncPort.KernelAccount("awa@exemple.cm", "awa")));
+        when(kernelSyncPort.relaxTenantApprovalRequirements()).thenReturn(Mono.empty());
+        when(actorRepository.takeSignUp("awa@exemple.cm"))
+                .thenReturn(Mono.just(new ActorRepository.SignUp("Awa", "Ngono", null, true)));
+
+        StepVerifier.create(actorService.getOrCreateActor(userId))
+                .expectNextMatches(a -> a.getAccountType() == AccountType.BUSINESS && "Awa".equals(a.getFirstName())
+                        && "awa".equals(a.getDisplayName()))
+                .verifyComplete();
+    }
 
     @Nested
     @DisplayName("updateMyProfile")
